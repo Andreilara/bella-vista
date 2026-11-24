@@ -25,6 +25,20 @@ export default function LoadingSkeleton({label = "Loading page", variant = "cont
         <SkeletonBlock className="h-7 w-28"/>
         {blocks(4,"h-4")}
       </aside>
+    </div> : variant === "account" ? <div aria-hidden="true" className="space-y-8">
+      <div className="card space-y-3 p-5 sm:p-7">
+        <SkeletonBlock className="h-7 w-40"/>
+        <SkeletonBlock className="h-4 w-56 max-w-full"/>
+        <SkeletonBlock className="h-2 w-full max-w-sm"/>
+      </div>
+      <div className="space-y-3">
+        <SkeletonBlock className="h-8 w-32"/>
+        <div className="card space-y-3 p-5">
+          <SkeletonBlock className="h-6 w-36"/>
+          <SkeletonBlock className="h-4 w-52 max-w-full"/>
+          <SkeletonBlock className="h-9 w-28"/>
+        </div>
+      </div>
     </div> : <div aria-hidden="true" className="space-y-5">
       {variant === "staff" && <div className="flex flex-wrap gap-3 border-b border-line pb-5">{blocks(3,"h-10 w-24")}</div>}
       <SkeletonBlock className="h-9 w-3/5 max-w-xs"/>

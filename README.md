@@ -89,9 +89,10 @@ Hosted browser restores accept ZIPs up to 4 MiB. Use the server restore command 
 - The public availability feed lists only current and future stays; the staff screens use an ETag so unchanged data costs a tiny 304 reply.
 
 ## Contact, payments and email
-- **Contact and payment details:** sign in as an administrator and open **Settings**. Enter the hotel phone, email, address and how guests pay the downpayment (GCash, bank transfer, etc.). They appear on the booking confirmation, the guest lookup page, vouchers, the website footer and in emails. `lib/contact.js` only supplies the starting values.
+- **Contact details:** open **Admin Settings** to edit the hotel phone, email and address. New online reservations use the mock checkout when `PAYMENT_MODE=mock`.
 - **First-login checklist:** administrators see "Finish setting up" at the top of the dashboard until the password is changed, contact and payment details are added, email is on and photos are added.
-- **Email (optional):** set `SMTP_URL` and `MAIL_FROM` (see `.env.example`) and restart. Guests then get an email when they book and again when you confirm their stay, and can use **Lost your reference?** on the lookup page. Email never blocks a booking: if it fails, the booking is still saved. Without these settings nothing is emailed and the site says so honestly.
+- **Email (optional):** configure the Gmail API credentials in `.env.local` and restart. Gmail sends booking confirmations, lost-reference emails and password reset links. See the [demo setup guide](docs/demo-setup.md).
+- **Local Gmail testing:** set `MAIL_MODE=gmail-smtp`, `GMAIL_SENDER` to your Gmail address, and `GMAIL_APP_PASSWORD` to a Google App Password in `.env.local`. Run `npm run test:gmail` to send a test email. With this mode enabled, `npm run dev` delivers all app emails to the sender inbox so you can test flows with sample guest addresses. Google requires [2-Step Verification for App Passwords](https://support.google.com/accounts/answer/185833).
 - **Booking holds:** a new request holds the dates for 48 hours. The exact deadline is shown on the confirmation, in the email and on the lookup page.
 
 ## Design

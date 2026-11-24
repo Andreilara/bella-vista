@@ -1,7 +1,7 @@
 import os from 'node:os';import fs from 'node:fs';import path from 'node:path';
 process.env.DB_PATH=':memory:';process.env.GALLERY_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'bv-gal-'));process.env.BACKUP_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'bv-bak-'));
 import test from 'node:test';import assert from 'node:assert/strict';
-import {getDb,insertBooking,tx,listBookings,getSetting,listAudit} from '../lib/db.js';
+import {getDb,insertBooking,tx,listBookings,listAudit} from '../lib/db.js';
 import {createStaff,listStaff,login,findSession} from '../lib/staff.js';
 import {saveContact,getContact} from '../lib/settings.js';
 import {addPhoto,deletePhoto,managedPhotos,photoFile} from '../lib/gallery.js';

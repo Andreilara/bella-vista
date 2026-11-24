@@ -3,7 +3,8 @@ import LoadingSkeleton from './LoadingSkeleton';
 import {useCallback,useEffect,useState} from 'react';
 import {useStaffDraft} from './StaffContext';
 import {TYPES,fmt,quote,nightsBetween,expired,checkoutReached} from '../lib/rules.js';import {fmtShort,fmtStamp} from '../lib/format.js';import {api} from '../lib/adminClient.js';
-const METHODS=['Cash','GCash','Bank transfer','Other'],PRESETS=[['No-smoking fine',2000],['Damage / breakage',0],['Extra guest / late check-out',0],['Other',0]];
+import {LEDGER_METHODS} from '../lib/payment-methods.js';
+const PRESETS=[['No-smoking fine',2000],['Damage / breakage',0],['Extra guest / late check-out',0],['Other',0]];
 const TONE={pending:'bg-amber-100 text-amber-900',confirmed:'bg-emerald-100 text-emerald-900',cancelled:'bg-red-100 text-red-900',completed:'bg-sky-100 text-sky-900',expired:'bg-ink/10 text-ash'};
 const fld='w-full fld text-sm';
 const Field=({label,children})=><label className="field-stack">{label}{children}</label>;
@@ -16,6 +17,7 @@ export default function BookingPanel({id,onChange,onClose}){
   setLoadError('');
   try{
    const response=await api('/api/bookings/'+id);
+   if(response.status===404)throw Error('Reservation not found. Check the voucher reference.');
    if(!response.ok)throw Error((await response.json()).error||'Could not load booking details.');
    setD(await response.json());
   }catch(error){setLoadError(error instanceof TypeError?'Could not load booking details.':error.message)}
@@ -70,7 +72,7 @@ export default function BookingPanel({id,onChange,onClose}){
      <p className="self-end text-sm text-ash sm:col-span-2">{newTotal!==null?<>New total <b className="text-ink">{fmt(newTotal)}</b> (was {fmt(t.total)}). The downpayment is recalculated at 50%; payments already received stay on the booking.</>:'Pick valid dates.'}</p></>
    :<>{mode==='charge'&&<Field label="Type"><select value={f.preset} onChange={e=>{const x=PRESETS.find(q=>q[0]===e.target.value);setF(y=>({...y,preset:x[0],note:x[0]==='Other'?'':x[0],amount:x[1]?String(x[1]):y.amount}))}} className={fld+' bg-surface'}>{PRESETS.map(q=><option key={q[0]}>{q[0]}</option>)}</select></Field>}
      <Field label="Amount (₱)"><input type="number" min="1" step="1" required value={f.amount} onChange={e=>set('amount',e.target.value)} className={fld}/></Field>
-     {mode!=='charge'&&<Field label="Paid by"><select value={f.method} onChange={e=>set('method',e.target.value)} className={fld+' bg-surface'}>{METHODS.map(m=><option key={m}>{m}</option>)}</select></Field>}
+     {mode!=='charge'&&<Field label="Paid by"><select value={f.method} onChange={e=>set('method',e.target.value)} className={fld+' bg-surface'}>{LEDGER_METHODS.map(m=><option key={m}>{m}</option>)}</select></Field>}
      {mode!=='charge'&&<Field label="Reference no. (optional)"><input value={f.ref} maxLength={60} onChange={e=>set('ref',e.target.value)} className={fld} placeholder="GCash / bank reference"/></Field>}
      <Field label={mode==='charge'?'Description':'Note (optional)'}><input required={mode==='charge'} value={f.note} maxLength={200} onChange={e=>set('note',e.target.value)} className={fld}/></Field>
      {mode==='pay'&&p.status==='pending'&&<label className="field-check-label self-end"><input type="checkbox" checked={!!f.confirm} onChange={e=>set('confirm',e.target.checked)}/>Confirm the booking once the downpayment is covered</label>}</>}

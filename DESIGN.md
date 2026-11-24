@@ -6,7 +6,7 @@
 
 **Modes.** Landing page: Persuade. Booking form, guest lookup, staff screens: Operate. Terms, privacy, room pages: Read.
 
-## Tokens (`tailwind.config.js`)
+## Tokens (`tailwind.config.cjs`)
 Token names are unchanged from the earlier palette so the staff screens needed no edits; `tile` / `tilehi` are simply the accent, now pine green.
 | Token | Value | Use |
 |---|---|---|
@@ -40,9 +40,9 @@ Status colours (pending/confirmed/completed/cancelled) use Tailwind amber/emeral
 ## Logo (the hotel's logo, supplied November 2026)
 **Mark.** The house in front of three mountains, with "BELLA VISTA" (an arched doorway between the two words, on a ground line) and "HOTELS AND EVENTS PLACE" beneath. It is one pine colour with no other tones, traced from the supplied PNG into vector paths (`public/brand/logo.svg`), so it stays sharp at any size.
 **Dynamic colour.** The SVGs are used as CSS masks (`components/Logo.jsx`), so the logo has no colour of its own: it takes `--logo`, set in `app/globals.css` to pine (`#2a4a36`, the artwork's own colour) on paper and to pale sage (`glow`, `#a8cdb3`) inside any `.on-dark` area (the hero, the transparent nav over it, the footer, the photo viewer). Anything placed in an `.on-dark` section therefore contrasts automatically. `accent` overrides it; `accent="currentColor"` follows the surrounding text colour (used for the empty photo frame). The mask carries `print-color-adjust: exact` so it prints on vouchers.
-**Lockups.** `Logo` (bars, headers, vouchers) is the house-and-mountains mark (28px tall on phones, 40px from `sm`) plus the live "Bella Vista / Hotel & Events Place" wordmark, because the name inside the full artwork is too small to read at bar height. `Logo large` / `LogoFull` (staff sign-in) is the complete artwork at 128 to 144px tall, where the name is legible. `LogoMark` is the house and mountains alone (empty photo frame).
-**Files.** `public/brand/logo.svg` (full artwork, master) and `logo-mark.svg` (house and mountains only) are the vector masters, both pine. `public/brand/social-profile-800.png` (full logo on paper), `app/icon.png` (512px) and `app/apple-icon.png` (180px; paper mark on a pine tile) are rasters drawn from the same paths. The social preview image (`app/opengraph-image.png`) uses the mark; the schema.org logo uses `logo.svg`.
-**Source quality.** The SVG was traced from an 800px PNG at sub-pixel accuracy (average 0.12px from the source edges, nowhere more than about 1px, at the sharpest serif tips). If the designer has the original vector, replace `logo.svg` and `logo-mark.svg` with it (keep them single-colour, one path, and update the two ratios at the top of `components/Logo.jsx`; `tests/logo.test.mjs` checks them).
+**Lockups.** `Logo` (bars, headers, vouchers) is the house-and-mountains mark (28px tall on phones, 40px from `sm`) plus the live "Bella Vista / Hotel & Events Place" wordmark, because the name inside the full artwork is too small to read at bar height. `Logo large` / `LogoFull` (sign-up and sign-in) is the complete artwork at 96 to 144px tall, where the name is legible. `LogoMark` is the house and mountains alone (empty photo frame).
+**Files.** `public/brand/logo.svg` (full artwork, master) is the full vector master. `public/brand/header-mark.svg` supplies the compact mark. `public/brand/social-profile-800.png` (full logo on paper), `app/icon.png` (512px) and `app/apple-icon.png` (180px; paper mark on a pine tile) are rasters drawn from the same paths. The social preview image (`app/opengraph-image.png`) uses the mark; the schema.org logo uses `logo.svg`.
+**Source quality.** The SVG was traced from an 800px PNG at sub-pixel accuracy (average 0.12px from the source edges, nowhere more than about 1px, at the sharpest serif tips). If the designer has the original vector, replace `logo.svg` with it (keep them single-colour, one path, and update its ratio at the top of `components/Logo.jsx`; `tests/logo.test.mjs` checks them).
 **Rules.** Clear space of a quarter of the mark's height around it. Minimum sizes: the full logo 96px tall (below that use the `Logo` lockup), the mark 24px tall. Do not recolour outside the palette, add a frame or shadow, or stretch it.
 
 ## Elevation (shadows)

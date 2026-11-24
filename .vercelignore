@@ -4,3 +4,6 @@ data/
 !.env.example
 .next/
 node_modules/
+.git/
+.vercel/
+*.log

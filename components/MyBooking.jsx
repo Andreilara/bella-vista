@@ -1,6 +1,6 @@
 'use client';
 import {useLayoutEffect,useState} from 'react';import Link from 'next/link';
-import {fmt,nightsBetween,validEmail} from '../lib/rules.js';import {fmtDate,fmtStamp} from '../lib/format.js';import Logo from './Logo';import {EmailField} from './ContactFields';import PayInfo,{ContactLine} from './PayInfo';import {useContact} from './ContactContext';import {Stars} from './Reviews';
+import {fmt,nightsBetween,validEmail} from '../lib/rules.js';import {fmtDate,fmtStamp} from '../lib/format.js';import Logo from './Logo';import {EmailField} from './ContactFields';import PayInfo,{ContactLine} from './PayInfo';import {Stars} from './Reviews';
 import {useReservationDraft} from './ReservationDraft';
 import BackLink from './BackLink';
 const TONE={pending:'bg-amber-100 text-amber-900',confirmed:'bg-emerald-100 text-emerald-900',completed:'bg-sky-100 text-sky-900',cancelled:'bg-red-100 text-red-900',expired:'bg-fog text-ink'};
@@ -8,17 +8,20 @@ const post=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'applica
 const WORDS={pending:'Awaiting downpayment',confirmed:'Confirmed',completed:'Stay completed',cancelled:'Cancelled',expired:'Hold expired'};
 /** "Lost your reference?" Emails the guest their upcoming booking links (needs email to be set up on the server). */
 function RecoverRefs({defaultEmail}){
- const c=useContact(),[em,setEm]=useState(defaultEmail||''),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false);
- const send=async e=>{e.preventDefault();setMsg('');if(!validEmail(em))return setMsg('err:Enter the email you booked with.');setBusy(true);
-  try{const res=await post('/api/lookup/recover',{email:em}),j=await res.json();
-   setMsg(!res.ok?'err:'+(j.error||'Please try again.'):j.ok===false?'off':'sent')}catch{setMsg('err:Connection problem. Please try again.')}setBusy(false)};
- return <details className="mt-6 rounded-md border border-line bg-surface px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Lost your reference?</summary>
-  <form onSubmit={send} className="pb-4"><p className="text-sm text-ash">We’ll email you the links to your upcoming bookings.</p>
+ const [em,setEm]=useState(defaultEmail||''),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[sentTo,setSentTo]=useState('');
+ const address=em.trim().toLowerCase();
+ const canResend=!!sentTo&&address===sentTo;
+ const send=async e=>{e.preventDefault();setMsg('');if(!validEmail(address))return setMsg('err:Enter the email you booked with.');setBusy(true);
+  try{const res=await post('/api/lookup/recover',{email:address}),j=await res.json();
+   if(res.ok)setSentTo(address);
+   setMsg(!res.ok?'err:'+(j.error||'Please try again.'):j.message)}catch{setMsg('err:Connection problem. Please try again.')}setBusy(false)};
+ return <details className="mt-6 rounded-md border border-line bg-surface px-4"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">Forgot your booking reference?</summary>
+  <form onSubmit={send} className="pb-4"><p className="text-sm text-ash">We’ll email you the links to your bookings.</p>
    <label className="field-label mt-3" htmlFor="bv-recover-email">Email you booked with</label>
-   <input id="bv-recover-email" type="email" autoComplete="email" value={em} onChange={e=>setEm(e.target.value)} className="fld mt-1"/>
-   <button disabled={busy} className="pill mt-3 w-full sm:w-auto">{busy?'Sending…':'Email me my bookings'}</button>
+   <input id="bv-recover-email" readOnly={busy} type="email" autoComplete="email" value={em} onChange={e=>{setEm(e.target.value);setMsg('')}} className="fld mt-1"/>
+   <button disabled={busy} className="pill mt-3 w-full sm:w-auto">{busy?'Sending…':canResend?'Resend booking references':'Email me my bookings'}</button>
    <p role="status" className={'mt-3 text-sm '+(msg.startsWith('err:')?'font-medium text-red-700':'text-ash')}>
-    {msg==='sent'?'If that address has an upcoming booking, the links are on their way. Check your spam folder too.':msg==='off'?<>We can’t send email yet. {c.phone||c.email?<>Contact the hotel with your name and dates: <ContactLine/>.</>:'Ask the front desk, with your name and dates.'}</>:msg.replace(/^err:/,'')}</p></form></details>}
+    {msg.replace(/^err:/,'')}</p></form></details>}
 export default function MyBooking(){
  const {draft,lookup,submission}=useReservationDraft();
  const returnHref=(draft.current||submission)?'/#reserve':'/';
@@ -68,7 +71,7 @@ export default function MyBooking(){
  };
  const n=r?nightsBetween(r.in,r.out):0;
  const note='mt-4 rounded-md border-l-4 px-4 py-3 text-sm ';
- return <main className="mx-auto min-h-screen max-w-2xl px-5 pb-safe pt-[max(1.25rem,env(safe-area-inset-top))] md:px-6 md:py-16"><header className="flex justify-center"><Link href={returnHref} className="tap"><Logo/></Link></header>
+ return <main className="mx-auto min-h-screen max-w-2xl px-5 pb-safe pt-[max(1.25rem,env(safe-area-inset-top))] md:px-6 md:py-16"><header className="flex justify-center"><Link href={returnHref} className="tap"><Logo large/></Link></header>
   <div className="mt-5 md:mt-7"><BackLink href={returnHref}/></div>
   <h1 className="h-sec mt-1">Find your reservation</h1>
   <p className="mt-3 text-ash">Enter the reference from your confirmation (it looks like BV-1A2B3C4D) and the email you booked with.</p>
@@ -80,7 +83,8 @@ export default function MyBooking(){
    <dl className="mt-6 grid gap-5 text-sm sm:grid-cols-2"><div><dt className="text-ash">Check-in</dt><dd>{fmtDate(r.in)} · from 2:00 PM</dd></div><div><dt className="text-ash">Check-out</dt><dd>{fmtDate(r.out)} · by 12:00 NN</dd></div>
     <div><dt className="text-ash">{r.units.length>1?'Units':'Unit'} · {n} night{n===1?'':'s'}</dt><dd>{r.units.map(u=><span key={u.id} className="block">{u.unit}{u.unit!==u.typeName&&<span className="text-ash"> ({u.typeName})</span>}</span>)}</dd></div>
     <div><dt className="text-ash">Payment</dt><dd>Total {fmt(r.total)}{r.chargesTotal>0&&<> + {fmt(r.chargesTotal)} fines &amp; charges</>}<span className="block text-ash">Paid {fmt(r.paid)}{r.status!=='cancelled'&&<> · balance {fmt(Math.max(0,r.balance))}</>}</span>{r.charges.map((c,i)=><span key={i} className="block text-red-700">{c.label}: {fmt(c.amount)}</span>)}</dd></div>{r.event&&<div><dt className="text-ash">Occasion</dt><dd>{r.event}</dd></div>}{r.notes&&<div><dt className="text-ash">Your requests</dt><dd>{r.notes}</dd></div>}</dl>
-   {r.status==='pending'&&<><p className={note+'border-amber-600 bg-amber-50 text-amber-900'}>Your dates are held until <b>{fmtStamp(r.dueBy)}</b> (48 hours after booking).</p>{r.downReceived?<p className="mt-3 text-sm font-medium text-emerald-800">Downpayment received. We are confirming your booking.</p>:<PayInfo id={r.id} down={Math.max(0,r.down-r.paid)||r.down} dueBy={r.dueBy}/>}</>}
+   {r.status==='pending'&&<><p className={note+'border-amber-600 bg-amber-50 text-amber-900'}>Your dates are held until <b>{fmtStamp(r.dueBy)}</b>.</p>{r.hosted?null:r.downReceived?<p className="mt-3 text-sm font-medium text-emerald-800">Downpayment received. We are confirming your booking.</p>:<PayInfo id={r.id} down={Math.max(0,r.down-r.paid)||r.down} dueBy={r.dueBy}/>}</>}
+   {(r.hosted||['confirmed','completed'].includes(r.status))&&<Link className="pill mt-4" href={'/checkout/'+r.id+'?t='+r.token}>{r.hosted?'View checkout':'Save this reservation'}</Link>}
    {r.cancel&&<p className={note+(r.cancel.refundable?'border-emerald-600 bg-emerald-50 text-emerald-900':'border-red-600 bg-red-50 text-red-900')}>{r.cancel.refundable?<>Free cancellation until <b>{fmtDate(r.cancel.lastFreeDay)}</b>. After that, cancellations are non-refundable.</>:<>This booking is within 3 days of check-in, so a cancellation is <b>non-refundable</b>.</>}</p>}
    {r.canCancel&&<div className="mt-4">{!ask?<button onClick={()=>setAsk(true)} className="min-h-11 w-full rounded-md border border-red-700 px-6 py-2.5 text-base font-medium text-red-800 transition-colors hover:bg-red-700 hover:text-white sm:w-auto sm:text-sm">Cancel this booking</button>:<div role="alertdialog" className="rounded-md border border-red-700 bg-red-50 p-4 text-sm text-red-950"><p>{r.cancel?.refundable?(r.paid>0?`Cancel now? Your ${fmt(r.paid)} payment will be refunded by the hotel.`:'Cancel now? You have not paid anything yet.'):`Cancel now? This is within 3 days of check-in, so ${r.paid>0?fmt(r.paid)+' paid':'any payment'} is non-refundable.`}</p><div className="mt-3 flex flex-wrap gap-3"><button disabled={!!action} onClick={cancel} className="min-h-11 rounded-md bg-red-700 px-5 py-2 font-semibold text-white hover:bg-red-800">{action==='cancel'?'Cancelling…':'Yes, cancel booking'}</button><button disabled={!!action} onClick={()=>setAsk(false)} className="min-h-11 px-3 font-medium">Keep it</button></div></div>}<ContactLine className="mt-3 block text-sm text-ash"/></div>}
    {r.refund&&<p className={note+(r.refund.refundable?'border-emerald-600 bg-emerald-50 text-emerald-900':'border-ink/55 bg-paper text-ash')}>{r.refund.refundable?`The hotel will refund your ${fmt(r.refund.amount)}. They will contact you about how.`:`This booking was cancelled under 3 days before check-in, so ${fmt(r.refund.amount)} is non-refundable.`}</p>}

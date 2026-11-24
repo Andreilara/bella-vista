@@ -1,12 +1,10 @@
 import {existsSync} from 'node:fs';
-import {initializeTurso,openTurso} from '../lib/db.js';
+import {initializeTurso,openTurso,verifyTursoSchema} from '../lib/db.js';
 
 for(const file of ['.env.local','.env'])if(existsSync(file))process.loadEnvFile(file);
 const target=openTurso();
 try{
- initializeTurso(target);
- target.exec('BEGIN IMMEDIATE');
- try{target.prepare('SELECT 1 FROM settings LIMIT 1').get()}
- finally{target.exec('ROLLBACK')}
- console.log('Turso schema and transaction verified.');
+ if(!process.argv.includes('--check'))initializeTurso(target);
+ verifyTursoSchema(target);
+ console.log('Turso schema verified.');
 }finally{target.close()}

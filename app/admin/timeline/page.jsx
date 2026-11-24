@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import LoadingSkeleton from '../../../components/LoadingSkeleton';
 import useVisiblePolling from '../../../components/useVisiblePolling';
 import BookingPanel from '../../../components/BookingPanel';
@@ -27,8 +27,11 @@ export default function Timeline(){
   setSelected(null);
   bookingTrigger.current?.focus();
  };
- useEffect(()=>{
-  detailsHeading.current?.focus();
+ useLayoutEffect(()=>{
+  const heading=detailsHeading.current;
+  if(!heading)return;
+  heading.focus({preventScroll:true});
+  heading.scrollIntoView({block:'start',behavior:'instant'});
  },[selected]);
 
  const load=useCallback(async()=>{
@@ -118,6 +121,6 @@ export default function Timeline(){
     {!visible.length&&<p>No reservations in this range.</p>}
    </div>
   </section>}
-  {chosen&&<div id="timeline-booking-details" className="timeline-details"><h2 ref={detailsHeading} tabIndex={-1} className="font-display h-sm scroll-mt-24 px-5 pt-5 md:px-8">Booking details</h2><BookingPanel key={chosen.id} id={chosen.id} onChange={load} onClose={closeDetails}/></div>}
+  {chosen&&<div id="timeline-booking-details" className="timeline-details [overflow-anchor:none]"><h2 ref={detailsHeading} tabIndex={-1} className="font-display h-sm px-5 pt-5 md:px-8">Booking details</h2><BookingPanel key={chosen.id} id={chosen.id} onChange={load} onClose={closeDetails}/></div>}
  </main>;
 }

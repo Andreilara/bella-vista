@@ -1,16 +1,47 @@
 'use client';
 import LoadingSkeleton from '../../components/LoadingSkeleton';
 import useVisiblePolling from '../../components/useVisiblePolling';
-import {AnimatePresence,motion,useReducedMotion} from "framer-motion";
-import {useCallback,useEffect,useRef,useState} from 'react';import Link from 'next/link';
+import {Suspense,useCallback,useEffect,useLayoutEffect,useRef,useState} from 'react';import Link from 'next/link';
+import {useSearchParams} from 'next/navigation';
+import {reservationReference} from '../../lib/reservation-link.js';
 import {fmtDate} from '../../lib/format.js';
-import {TYPES,fmt,today,expired,live as liveBookings} from '../../lib/rules.js';import {api} from '../../lib/adminClient.js';import {useStaff} from '../../components/StaffContext';import BookingPanel from '../../components/BookingPanel';import useFocusTrap from '../../components/useFocusTrap';
+import {TYPES,fmt,today,expired,live as liveBookings} from '../../lib/rules.js';import {api} from '../../lib/adminClient.js';import {useStaff} from '../../components/StaffContext';import BookingPanel from '../../components/BookingPanel';
 const C={pending:'bg-amber-100 text-amber-900',confirmed:'bg-emerald-100 text-emerald-900',cancelled:'bg-red-100 text-red-900',completed:'bg-sky-100 text-sky-900',expired:'bg-ink/10 text-ash'};
-export default function Dashboard(){
- const reduceMotion=useReducedMotion();
- const me=useStaff(),[data,setData]=useState(null),[q,setQ]=useState(''),[st,setSt]=useState('all'),[open,setOpen]=useState(null),dlg=useRef(null);
+function DashboardLoading(){return <LoadingSkeleton label="Loading dashboard" className="staff-page"/>}
+
+function BookingDialog({id,onChange,onClose}){
+ const ref=useRef(null);
+ useLayoutEffect(()=>{
+  const dialog=ref.current,root=document.documentElement;
+  const previousOverflow=root.style.overflow;
+  root.style.overflow='hidden';
+  dialog.showModal();
+  dialog.scrollTop=0;
+  return()=>{
+   dialog.close();
+   root.style.overflow=previousOverflow;
+  };
+ },[]);
+ return <dialog ref={ref} aria-labelledby="manage-booking-title"
+  onCancel={event=>{event.preventDefault();onClose()}}
+  onClick={event=>{if(event.target===event.currentTarget)onClose()}}
+  className="fixed inset-0 m-auto h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-y-auto overscroll-contain bg-paper text-ink [overflow-anchor:none] backdrop:bg-ink/60 md:h-auto md:max-h-[calc(100dvh-4rem)] md:max-w-3xl md:rounded-lg md:border md:border-line">
+  <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-paper px-5 pb-1 pt-[max(.25rem,env(safe-area-inset-top))] md:px-8 md:pt-1">
+   <h2 id="manage-booking-title" className="text-sm font-semibold">Manage booking</h2>
+   <button type="button" aria-label="Close booking details" className="grid h-11 w-11 place-items-center text-3xl leading-none text-ash hover:text-ink" onClick={onClose}>×</button>
+  </header>
+  <BookingPanel id={id} onChange={onChange}/>
+ </dialog>;
+}
+
+export default function Page(){
+ return <Suspense fallback={<DashboardLoading/>}><Dashboard/></Suspense>;
+}
+
+function Dashboard(){
+ const reference=reservationReference(useSearchParams().get('ref'));
+ const me=useStaff(),[data,setData]=useState(null),[q,setQ]=useState(''),[st,setSt]=useState('all'),[open,setOpen]=useState(null);
  const [loadError,setLoadError]=useState(false),[lastUpdated,setLastUpdated]=useState(null);
- useFocusTrap(dlg,!!open,{onEscape:()=>setOpen(null)});
  const load=useCallback(async()=>{try{
    const response=await api('/api/bookings?all=1');
    if(!response.ok)throw Error();
@@ -18,15 +49,19 @@ export default function Dashboard(){
    setLastUpdated(new Date());
    setLoadError(false);
   }catch{setLoadError(true)}},[]);
- useEffect(()=>{const ref=new URLSearchParams(location.search).get('ref');if(ref)setQ(ref); // a voucher's QR code opens /admin?ref=BV-XXXX
- },[]);
+ useEffect(()=>{
+  if(!reference)return;
+  setQ(reference);
+  setSt('all');
+  setOpen(reference);
+ },[reference]);
  useVisiblePolling(load,5000);
  const loadWarning=loadError&&<div className="my-4 flex flex-wrap items-center gap-3 text-sm">
   <p role="alert">{data?'Could not refresh bookings. Last updated at '+lastUpdated?.toLocaleTimeString()+'.':'Could not load bookings.'}</p>
   <button type="button" className="pill" onClick={load}>Retry</button>
  </div>;
  if(!data&&loadError)return <main className="staff-page"><h1 className="font-display h-lg">Dashboard</h1>{loadWarning}</main>;
- if(!data)return <LoadingSkeleton label="Loading dashboard" className="mx-auto max-w-6xl p-6 md:p-12"/>;
+ if(!data)return <DashboardLoading/>;
  const rows=data.bookings,money=data.money,t=today(),live=liveBookings(rows),stat=b=>expired(b)?'expired':b.status;
  const groupSizes=new Map();
  for(const booking of rows)groupSizes.set(booking.group,(groupSizes.get(booking.group)||0)+1);
@@ -79,4 +114,5 @@ export default function Dashboard(){
     <td className="p-3"><button onClick={()=>setOpen(b.id)} className="rounded-md border border-ink/55 px-4 py-1.5 text-xs hover:bg-ink hover:text-paper">Manage</button></td></tr>})}
    {!shown.length&&<tr><td colSpan={8} className="p-8 text-center text-ash">{rows.length?'No reservations match.':'No reservations yet.'}</td></tr>}</tbody></table></div></section>
   {me.role==="admin"&&<section className="desk-revenue staff-panel" aria-labelledby="desk-revenue-heading"><div><h2 id="desk-revenue-heading" className="font-display h-md">Revenue by facility</h2><p className="mt-1 text-xl font-semibold tabular-nums">{fmt(rev())}</p><p className="text-sm text-ash">Confirmed and completed bookings</p></div><dl>{Object.entries(TYPES).map(([key,type])=><div key={key}><dt>{type.name}</dt><dd>{fmt(rev(key))}</dd></div>)}</dl></section>}
-  <AnimatePresence>{open&&<motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} transition={{duration:reduceMotion?0:.18}} ref={dlg} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Manage booking" className="fixed inset-0 z-50 overflow-y-auto bg-ink/60 md:p-4" onClick={()=>setOpen(null)}><motion.div initial={{y:reduceMotion?0:8}} animate={{y:0}} transition={{duration:reduceMotion?0:.2,ease:[.22,.61,.36,1]}} onClick={e=>e.stopPropagation()} className="mx-auto min-h-full max-w-3xl border-line bg-paper md:my-8 md:min-h-0 md:border"><BookingPanel id={open} onChange={load} onClose={()=>setOpen(null)}/></motion.div></motion.div>}</AnimatePresence></main>}
+  {open&&<BookingDialog key={open} id={open} onChange={load} onClose={()=>setOpen(null)}/>}
+ </main>}

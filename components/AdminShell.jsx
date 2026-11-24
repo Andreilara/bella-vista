@@ -2,11 +2,11 @@
 import LoadingSkeleton from './LoadingSkeleton';
 import BackLink from './BackLink';
 import {LayoutGroup,motion,useReducedMotion} from 'framer-motion';
-import {useEffect,useState} from 'react';import Link from 'next/link';import {usePathname,useRouter} from 'next/navigation';import Logo from './Logo';import StaffLogin from './StaffLogin';import {StaffCtx,StaffDraftsCtx} from './StaffContext';import {STAFF_FLAG} from './StaffGuard';
+import {useEffect,useState} from 'react';import Link from 'next/link';import {usePathname,useRouter} from 'next/navigation';import Logo from './Logo';import {StaffCtx,StaffDraftsCtx} from './StaffContext';import {STAFF_FLAG} from './StaffGuard';
 const flag=on=>{try{on?sessionStorage.setItem(STAFF_FLAG,'1'):sessionStorage.removeItem(STAFF_FLAG)}catch{}};   // tells the guest side that a staff member is signed in
 const GROUPS=[
  {label:'Operations',links:[['/admin','Dashboard','dashboard'],['/admin/timeline','Timeline','timeline'],['/admin/new','New booking','booking']]},
- {label:'Administration',adminOnly:true,links:[['/admin/reports','Reports','reports'],['/admin/reviews','Reviews','reviews'],['/admin/staff','Staff','staff'],['/admin/audit','Audit log','audit'],['/admin/settings','Settings','settings']]},
+ {label:'Administration',adminOnly:true,links:[['/admin/reports','Reports','reports'],['/admin/reviews','Reviews','reviews'],['/admin/staff','Staff','staff'],['/admin/customers','Customers','account'],['/admin/audit','Audit log','audit'],['/admin/settings','Settings','settings']]},
  {label:'Account',links:[['/admin/account','My account','account']]},
 ];
 const ICONS={
@@ -36,6 +36,7 @@ export default function AdminShell({children}){
  useEffect(()=>{if(!me)return;let live=true;const load=()=>fetch('/api/admin',{cache:'no-store'}).then(async r=>{if(!live)return;if(r.status===401){dispatchEvent(new Event('bv:unauth'));return}if(!r.ok)return;const j=await r.json();setResets(j.resets||0);setCounts({bookings:j.counts?.bookings||0,reviews:j.counts?.reviews||0})}).catch(()=>{});
   load();const t=setInterval(load,30000),v=()=>{if(document.visibilityState==='visible')load()};addEventListener('bv:refresh',load);document.addEventListener('visibilitychange',v);return()=>{live=false;clearInterval(t);removeEventListener('bv:refresh',load);document.removeEventListener('visibilitychange',v)}},[me,path]);
  useEffect(()=>setMenuOpen(false),[path,me]);
+ useEffect(()=>{if(me===null)router.replace('/sign-in')},[me,router]);
  const [sessionError,setSessionError]=useState('');
  const out=async()=>{
   setSessionError('');
@@ -51,7 +52,7 @@ export default function AdminShell({children}){
  // Going back to the guest portal signs staff out first, then navigates.
  const toGuest=async e=>{e.preventDefault();try{await fetch('/api/admin?reason=guest-portal',{method:'DELETE',keepalive:true})}catch{}flag(false);router.push('/')};
  if(me===undefined)return <LoadingSkeleton label="Checking staff session" variant="staff" tone="staff" className="mx-auto max-w-6xl p-6 md:p-12"/>;
- if(!me)return <StaffLogin onSignedIn={st=>{flag(true);if(path==='/admin'&&!location.search)setMe(st);else location.replace('/admin')}}/>;
+ if(!me)return null;
  const indicator=<motion.span aria-hidden="true" layoutId="staff-active-tab" className="staff-indicator" transition={{duration:reduceMotion?0:.28,ease:[.22,.61,.36,1]}}/>;
  const admin=me.role==='admin',blocked=!admin&&ADMIN_ONLY.some(href=>isActive(path,href));
  const groups=GROUPS.filter(group=>admin||!group.adminOnly);

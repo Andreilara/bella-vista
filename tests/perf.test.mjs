@@ -8,7 +8,7 @@ const old=(id,unit,a,b,status='completed')=>insertBooking(getDb(),{id,group:id,t
 
 test('the public availability feed carries only current and future stays, with three fields each',()=>{
  old('BV-OLD00001','Room A',d(-400),d(-398));old('BV-OLD00002','Room A',d(-30),d(-28));old('BV-OLD00003','Room B',d(-3),d(0));   // ended today counts; ended earlier does not
- const b=createReservation({...guest,type:'std',unit:'Room C',in:d(5),out:d(6),guests:2});
+ createReservation({...guest,type:'std',unit:'Room C',in:d(5),out:d(6),guests:2});
  const feed=busyList();assert.deepEqual(feed.map(x=>x.unit).sort(),['Room B','Room C']);
  assert.deepEqual(Object.keys(feed[0]).sort(),['in','out','unit']);
  assert.equal(activeBookings().length,2)});

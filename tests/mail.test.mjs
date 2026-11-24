@@ -1,4 +1,4 @@
-process.env.DB_PATH=':memory:';process.env.MAIL_MODE='json';process.env.MAIL_FROM='Bella Vista <hello@bellavista.ph>';
+process.env.DB_PATH=':memory:';process.env.MAIL_MODE='json';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {createReservation,changeStatus,addEntry,recoverReferences,notify} from '../lib/bookings.js';
 import {saveContact} from '../lib/settings.js';

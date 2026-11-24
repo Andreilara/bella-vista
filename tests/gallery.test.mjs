@@ -27,7 +27,7 @@ test('only generated file names are served, so paths cannot be forged',()=>{
  for(const bad of ['../../etc/passwd','..%2f..%2fx.jpg','abc.jpg','0123456789abcdef.svg','0123456789abcdef.jpg/../x','0123456789abcdef.jpg'])assert.equal(photoFile(bad),null,bad)});
 test('cover, earlier and later reorder the gallery; the first photo is the cover',()=>{
  for(const t of ['One','Two','Three'])addPhoto({buffer:WEBP(),cat:'Dining',title:t});
- let [a,b,c]=ids().slice(-3);
+ const [a,,c]=ids().slice(-3);
  movePhoto(c,'cover');assert.equal(managedPhotos()[0].id,c);
  movePhoto(c,'later');assert.equal(managedPhotos()[1].id,c);
  movePhoto(c,'earlier');movePhoto(c,'earlier');assert.equal(managedPhotos()[0].id,c);   // already first: stays first

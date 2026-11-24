@@ -8,11 +8,27 @@ let ok=false;try{
  const u=new URL(url);
  ok=u.protocol==='https:'&&u.hostname.includes('.')&&!/localhost|^127\.|(?:^|\.)example(?:\.|$)|^yourdomain\./i.test(u.hostname);
 }catch{}
+if(process.env.VERCEL==='1'&&process.env.DB_PATH){
+ console.error('Build stopped: remove DB_PATH from the Vercel environment so production uses Turso.');
+ process.exit(1);
+}
 if(process.env.VERCEL==='1'&&(!process.env.TURSO_DATABASE_URL||!process.env.TURSO_AUTH_TOKEN)){
  console.error('Build stopped: set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN for this Vercel environment.');
  process.exit(1);
 }
-if(ok||process.env.ALLOW_PLACEHOLDER_SITE==='1'){if(!ok)console.warn('\n! Building with the placeholder site address (ALLOW_PLACEHOLDER_SITE=1). Do not deploy this build.\n');process.exit(0)}
+if(process.env.VERCEL==='1'&&ok){
+ const {openTurso,verifyTursoSchema}=await import('../lib/db.js');
+ let connection;
+ try{
+  connection=openTurso();
+  verifyTursoSchema(connection);
+ }catch{
+  console.error('Build stopped: the configured Turso database is unreachable or its schema is out of date. Run node scripts/turso-setup.mjs against the intended database, then redeploy.');
+  process.exitCode=1;
+ }finally{connection?.close()}
+ if(process.exitCode)process.exit(process.exitCode);
+}
+if(ok||(process.env.VERCEL!=='1'&&process.env.ALLOW_PLACEHOLDER_SITE==='1')){if(!ok)console.warn('\n! Building with the placeholder site address (ALLOW_PLACEHOLDER_SITE=1). Do not deploy this build.\n');process.exit(0)}
 console.error(`
 Build stopped: the site address is not set.
 

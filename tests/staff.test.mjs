@@ -1,6 +1,6 @@
 process.env.DB_PATH=':memory:';delete process.env.ADMIN_PASSCODE;
 import test from 'node:test';import assert from 'node:assert/strict';
-import {bootstrap,createStaff,login,findSession,logout,listStaff,updateStaff,changePassword} from '../lib/staff.js';import {listAudit,getDb} from '../lib/db.js';
+import {createStaff,login,findSession,logout,listStaff,updateStaff,changePassword} from '../lib/staff.js';import {listAudit,getDb} from '../lib/db.js';
 
 test('first run creates the admin account from the default/env passcode',()=>{
  assert.equal(listStaff().length,1);const a=listStaff()[0];assert.equal(a.username,'admin');assert.equal(a.role,'admin');
