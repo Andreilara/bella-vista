@@ -30,7 +30,6 @@ export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
  const [birthdate,setBirthdate]=useState(''),[resendAt,setResendAt]=useState(0),[seconds,setSeconds]=useState(0);
  const [password,setPassword]=useState('');
  const [resendNotice,setResendNotice]=useState('');
- const [emailConfirmed,setEmailConfirmed]=useState(false);
  const age=ageOn(birthdate);
  useEffect(()=>{
   if(confirm||!sentTo)return;
@@ -41,7 +40,10 @@ export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
    checking=true;
    try{
     const response=await fetch('/api/customer?signup=status',{cache:'no-store',signal:controller.signal});
-    if(response.ok&&!controller.signal.aborted)setEmailConfirmed((await response.json()).verified);
+    if(response.ok&&(await response.json()).verified&&!controller.signal.aborted){
+     controller.abort();
+     window.location.replace('/sign-up?continue=1');
+    }
    }catch{}finally{checking=false}
   };
   void check();
@@ -87,7 +89,7 @@ export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
    if(!response.ok)throw Error(result.error);
    if(!confirm){
     if(sentTo)setResendNotice(`A new verification email has been sent to ${data.email}.`);
-    setEmailConfirmed(false);setSentTo(data.email);setSeconds(60);setResendAt(Date.now()+60000);
+    setSentTo(data.email);setSeconds(60);setResendAt(Date.now()+60000);
     setBusy(false);
     return;
    }
@@ -140,7 +142,6 @@ export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
       <button className="btn w-full sm:w-auto" disabled={busy}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':'Send verification link'}</button>
       {confirm&&<button type="button" className="pill" disabled={busy} onClick={cancelSignup}>Cancel</button>}
      </div>}
-     {!confirm&&emailConfirmed&&<Link href="/sign-up?continue=1" prefetch={false} className="btn inline-block">Continue to create account</Link>}
     </form>
    </section>
   </div>
