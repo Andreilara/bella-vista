@@ -25,7 +25,8 @@ async function signupProof(email,bookingId){
  assert.equal(signupVerification(browserToken),null);
  assert.deepEqual(confirmSignupEmail(token),{status:'confirmed'});
  assert.equal(signupVerification(token),null);
- assert.deepEqual(confirmSignupEmail(token),{status:'already'});
+ assert.deepEqual(confirmSignupEmail(token),{status:'invalid'});
+ assert.equal(signupVerification(browserToken)?.email,email);
  return browserToken;
 }
 const profile=(email,password)=>({firstName:'Demo',lastName:'Guest',email,address:'Test address',birthdate:'1990-01-01',sex:'female',password,confirmPassword:password});

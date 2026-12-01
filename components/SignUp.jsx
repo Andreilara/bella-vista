@@ -25,11 +25,12 @@ const groups=[
  {label:'Password',fields:fields.slice(6)}
 ];
 
-export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}) {
+export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail,expired}) {
  const [prefill,setPrefill]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[passwordMismatch,setPasswordMismatch]=useState(false),[sentTo,setSentTo]=useState('');
  const [birthdate,setBirthdate]=useState(''),[resendAt,setResendAt]=useState(0),[seconds,setSeconds]=useState(0);
  const [password,setPassword]=useState('');
  const [resendNotice,setResendNotice]=useState('');
+ const [emailConfirmed,setEmailConfirmed]=useState(verified);
  const age=ageOn(birthdate);
  useEffect(()=>{
   if(confirm||(!sentTo&&!waiting))return;
@@ -40,10 +41,7 @@ export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}
    checking=true;
    try{
     const response=await fetch('/api/customer?signup=status',{cache:'no-store',signal:controller.signal});
-    if(response.ok&&(await response.json()).verified&&!controller.signal.aborted){
-     controller.abort();
-     window.location.replace('/sign-up?continue=1');
-    }
+    if(response.ok&&!controller.signal.aborted)setEmailConfirmed((await response.json()).verified);
    }catch{}finally{checking=false}
   };
   void check();
@@ -80,7 +78,7 @@ export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}
    if(!response.ok)throw Error(result.error);
    if(!confirm){
     if(sentTo)setResendNotice(`A new verification email has been sent to ${data.email}.`);
-    setSentTo(data.email);setSeconds(60);setResendAt(Date.now()+60000);
+    setEmailConfirmed(false);setSentTo(data.email);setSeconds(60);setResendAt(Date.now()+60000);
     setBusy(false);
     return;
    }
@@ -132,6 +130,7 @@ export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}
      {!sentTo&&<div className="border-t border-line pt-5">
       <button className="btn w-full sm:w-auto" disabled={busy}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':'Send verification link'}</button>
      </div>}
+     {!confirm&&emailConfirmed&&<Link href="/sign-up?continue=1" prefetch={false} className="btn inline-block">Continue to create account</Link>}
     </form>
    </section>
   </div>
