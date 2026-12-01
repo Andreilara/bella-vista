@@ -7,7 +7,7 @@ import limit from '../../../lib/limit.js';
 import {ip} from '../../../lib/ip.js';
 import {mailConfigured} from '../../../lib/mail.js';
 import {linkBookingAfterSignIn} from '../../../lib/customers.js';
-import {SIGNUP_BROWSER_COOKIE,SIGNUP_TTL,signupVerification} from '../../../lib/customers.js';
+import {SIGNUP_BROWSER_COOKIE,SIGNUP_TTL,signupVerification,cancelCustomerSignup} from '../../../lib/customers.js';
 
 const error = (message,status=400) => NextResponse.json({error:message},{status});
 export async function GET(request) {
@@ -26,6 +26,12 @@ export async function DELETE() {
 export async function POST(req) {
  const data = await req.json().catch(()=>null);
  if (!data) return error('Invalid request.');
+ if(data.action==='signup-cancel'){
+  cancelCustomerSignup((await cookies()).get(SIGNUP_BROWSER_COOKIE)?.value);
+  const response=NextResponse.json({ok:true});
+  response.cookies.delete(SIGNUP_BROWSER_COOKIE);
+  return response;
+ }
  if (limit('customer:'+ip(req),20,15*60000)) return error('Please try again later.',429);
  const email = String(data.email||'').trim().toLowerCase();
  const password = String(data.password||'');

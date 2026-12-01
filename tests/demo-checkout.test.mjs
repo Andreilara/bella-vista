@@ -7,7 +7,7 @@ process.env.MAIL_MODE='json';
 process.env.PAYMENT_MODE='mock';
 const {createReservation,addEntry,changeStatus,lookup,recoverReferences}=await import('../lib/bookings.js');
 const {finishVerification,emailVerification,emailPasswordReset,requestCustomerSignup,resetCustomerPassword,authenticateCustomer,customerSession,customerForSession,registerCustomer,linkBookingAfterSignIn}=await import('../lib/customers.js');
-const {confirmSignupEmail,signupVerification}=await import('../lib/customers.js');
+const {confirmSignupEmail,signupVerification,cancelCustomerSignup}=await import('../lib/customers.js');
 const {getDb,getBooking,ledgerFor}=await import('../lib/db.js');
 const {rewardBalance}=await import('../lib/loyalty.js');
 const {confirmMockPayment,reconcileCheckout,sendCheckoutConfirmation}=await import('../lib/checkout.js');
@@ -30,6 +30,12 @@ async function signupProof(email,bookingId){
  return browserToken;
 }
 const profile=(email,password)=>({firstName:'Demo',lastName:'Guest',email,address:'Test address',birthdate:'1990-01-01',sex:'female',password,confirmPassword:password});
+test('cancelled signup cannot reuse the previous browser verification',async()=>{
+ const email='cancelled-signup@example.com',confirm=await signupProof(email);
+ cancelCustomerSignup(confirm);
+ assert.equal(signupVerification(confirm),null);
+ assert.match(registerCustomer({...profile(email,'Cancelled-signup1!'),confirm}).error,/Verify this email/);
+});
 test('expired email links cannot authorize account creation',async()=>{
  const {browserToken}=await requestCustomerSignup('expired-signup@example.com');
  const url=new URL(sentMessages().at(-1).text.match(/https?:\/\/\S+/)[0]);

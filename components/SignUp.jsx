@@ -25,15 +25,15 @@ const groups=[
  {label:'Password',fields:fields.slice(6)}
 ];
 
-export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail,expired}) {
+export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
  const [prefill,setPrefill]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[passwordMismatch,setPasswordMismatch]=useState(false),[sentTo,setSentTo]=useState('');
  const [birthdate,setBirthdate]=useState(''),[resendAt,setResendAt]=useState(0),[seconds,setSeconds]=useState(0);
  const [password,setPassword]=useState('');
  const [resendNotice,setResendNotice]=useState('');
- const [emailConfirmed,setEmailConfirmed]=useState(verified);
+ const [emailConfirmed,setEmailConfirmed]=useState(false);
  const age=ageOn(birthdate);
  useEffect(()=>{
-  if(confirm||(!sentTo&&!waiting))return;
+  if(confirm||!sentTo)return;
   const controller=new AbortController();
   let checking=false;
   const check=async()=>{
@@ -48,7 +48,7 @@ export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail
   const timer=setInterval(check,2500);
   window.addEventListener('focus',check);
   return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',check)};
- },[confirm,sentTo,waiting]);
+ },[confirm,sentTo]);
  useEffect(()=>{
   if(!resendAt)return;
   const tick=()=>setSeconds(Math.max(0,Math.ceil((resendAt-Date.now())/1000)));
@@ -58,6 +58,15 @@ export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail
  },[resendAt]);
  useEffect(()=>setPrefill(signupDraft(bookingId)),[bookingId]);
  const bookingHref=prefill?.token?'/checkout/'+bookingId+'?t='+encodeURIComponent(prefill.token):'';
+ async function cancelSignup(){
+  if(busy)return;
+  setBusy(true);setError('');
+  try{
+   const response=await fetch('/api/customer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'signup-cancel'})});
+   if(!response.ok)throw Error();
+   location.replace('/sign-in');
+  }catch{setError('Could not cancel sign-up. Please try again.');setBusy(false)}
+ }
  async function submit(event){
   event.preventDefault();
   setError('');
@@ -101,8 +110,8 @@ export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail
      {!confirm?(sentTo?<div className="space-y-3">
       <input type="hidden" name="email" value={sentTo}/>
       <p className="break-words">We've sent a verification link to {sentTo}. Click the "Confirm Email Address" button in the email to verify it. The link expires in 24 hours.</p>
-      {!emailConfirmed&&<p className="text-sm text-ash">Didn't get it? Check your spam folder or <button type="submit" className="lnk" disabled={busy||seconds>0}>Resend email</button>.</p>}
-      {!emailConfirmed&&seconds>0&&<p className="text-sm text-ash">Resend available in {seconds}s.</p>}
+      <p className="text-sm text-ash">Didn't get it? Check your spam folder or <button type="submit" className="lnk" disabled={busy||seconds>0}>Resend email</button>.</p>
+      {seconds>0&&<p className="text-sm text-ash">Resend available in {seconds}s.</p>}
       {resendNotice&&<p role="status" className="text-sm text-tile">{resendNotice}</p>}
      </div>:<div>
       <label htmlFor="signup-email" className="field-label">Email address<RequiredMark/></label>
@@ -127,11 +136,11 @@ export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail
       </div>
      </fieldset>)}
      {error&&<p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
-     {(!sentTo||emailConfirmed)&&<div className="border-t border-line pt-5">
-      {!confirm&&emailConfirmed
-       ?<Link href="/sign-up?continue=1" prefetch={false} className="btn inline-block">Create account</Link>
-       :<button className="btn w-full sm:w-auto" disabled={busy}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':'Send verification link'}</button>}
+     {!sentTo&&<div className="flex flex-wrap gap-3 border-t border-line pt-5">
+      <button className="btn w-full sm:w-auto" disabled={busy}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':'Send verification link'}</button>
+      {confirm&&<button type="button" className="pill" disabled={busy} onClick={cancelSignup}>Cancel</button>}
      </div>}
+     {!confirm&&emailConfirmed&&<Link href="/sign-up?continue=1" prefetch={false} className="btn inline-block">Continue to create account</Link>}
     </form>
    </section>
   </div>
