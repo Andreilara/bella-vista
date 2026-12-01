@@ -8,6 +8,27 @@ import LoadingSkeleton from '../../../components/LoadingSkeleton';
 const STATUS={available:'Available',maintenance:'Under maintenance',inactive:'Inactive'};
 const STATUS_TONE={available:'bg-emerald-50 text-emerald-900',maintenance:'bg-amber-50 text-amber-900',inactive:'bg-fog text-ash'};
 const empty={name:'',type:'std',rate:'',capacity:'',status:'available',description:'',amenities:'',photo:''};
+const MAX_UPLOAD=4*1024*1024;
+
+async function preparePhoto(file){
+ const url=URL.createObjectURL(file);
+ try{
+  const image=new Image();
+  image.src=url;
+  await image.decode();
+  const scale=Math.min(1,1280/Math.max(image.naturalWidth,image.naturalHeight));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',0.78));
+  if(blob&&blob.size<=MAX_UPLOAD)return blob;
+ }catch{
+  // Let the server decode small files the browser cannot open.
+ }finally{URL.revokeObjectURL(url)}
+ if(file.size<=MAX_UPLOAD)return file;
+ throw Error('This photo is too large and could not be resized. Try a smaller JPEG, PNG, WebP, or AVIF image.');
+}
 
 export default function Facilities(){
  const [rows,setRows]=useState(null),[editor,setEditor]=useState(null),[error,setError]=useState(''),[saving,setSaving]=useState(false);
@@ -36,9 +57,15 @@ export default function Facilities(){
   fields.set('unit',editor.unit);
   setPhotoBusy(true);setPhotoError('');
   try{
+   const file=fields.get('file');
+   if(file instanceof File&&file.size){
+    const upload=await preparePhoto(file);
+    fields.set('file',upload,upload===file?file.name:upload.type==='image/webp'?'photo.webp':'photo.png');
+   }
    const response=await api('/api/admin/facilities/photos',{method:'POST',body:fields});
-   const result=await response.json();
-   if(!response.ok)throw Error(result.error);
+   if(response.status===413)throw Error('This photo is too large to upload. Try a smaller image.');
+   const result=await response.json().catch(()=>null);
+   if(!response.ok||!result?.photos)throw Error(result?.error||'Could not update the photo. Please try again.');
    setAlbums(previous=>({...previous,[editor.unit]:result.photos}));
    return true;
   }catch(error){setPhotoError(error.message||'Could not update the photo.');return false}
@@ -77,7 +104,7 @@ export default function Facilities(){
     event.preventDefault();const form=event.currentTarget;if(await updatePhoto(new FormData(form)))form.reset();
    }}>
     <label className="field-stack min-w-0 flex-1">Upload a photo<input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/avif" className="fld" required/></label>
-    <button className="pill" disabled={photoBusy||saving}>Upload</button>
+    <button className="pill" disabled={photoBusy||saving}>{photoBusy?'Please wait…':'Upload'}</button>
    </form>
   </section>:<p className="mt-3 text-sm text-ash">Save the facility to start adding photos.</p>}
   </ActionDialog>}
