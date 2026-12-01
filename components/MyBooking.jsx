@@ -1,5 +1,6 @@
 'use client';
 import CancellationDialog from './CancellationDialog';
+import LoadingSkeleton from './LoadingSkeleton';
 import {useLayoutEffect,useState} from 'react';import Link from 'next/link';
 import {fmt,nightsBetween,validEmail} from '../lib/rules.js';import {fmtDate,fmtStamp} from '../lib/format.js';import Logo from './Logo';import {EmailField} from './ContactFields';import PayInfo,{ContactLine} from './PayInfo';import {Stars} from './Reviews';
 import {useReservationDraft} from './ReservationDraft';
@@ -80,6 +81,7 @@ export default function MyBooking(){
   <form onSubmit={find} className="lookup-panel card mt-8 grid gap-5 p-4 sm:grid-cols-2 sm:p-6"><div><label className="field-label" htmlFor="bv-lookup-reference">Booking reference</label><input id="bv-lookup-reference" required value={id} onChange={e=>setId(e.target.value)} autoCapitalize="characters" autoComplete="off" className="fld mt-1 font-normal uppercase"/></div>
    <div><EmailField label="Email" id="bv-lookup-email" showErrors={tried} value={email} onChange={setEmail}/></div>
    <div className="sm:col-span-2"><button disabled={busy||!!action} className="btn w-full px-8 py-4 text-base sm:w-auto sm:py-2.5 sm:text-[.9375rem]">{busy?'Searching…':'Find booking'}</button><span role="alert" className="mt-3 block text-sm font-medium text-red-700 sm:ml-4 sm:mt-0 sm:inline">{err}</span></div></form>
+  {busy&&<LoadingSkeleton label="Finding your reservation" variant="account" className="mt-6"/>}
   <RecoverRefs defaultEmail={email}/>
   {r&&<section aria-live="polite" className="card mt-10 p-5 md:mt-12 md:p-8"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="break-all text-sm text-ash">{r.id}</p><h2 className="mt-1 break-words font-display h-lg">{r.name}</h2></div><span className={'rounded-md px-3 py-1.5 text-sm font-semibold '+TONE[r.status]}>{WORDS[r.status]}</span></div>
    <dl className="mt-6 grid gap-5 text-sm sm:grid-cols-2"><div><dt className="text-ash">Check-in</dt><dd>{fmtDate(r.in)} · from 2:00 PM</dd></div><div><dt className="text-ash">Check-out</dt><dd>{fmtDate(r.out)} · by 12:00 NN</dd></div>

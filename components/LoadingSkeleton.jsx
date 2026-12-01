@@ -7,7 +7,22 @@ const blocks=(count,className)=>Array.from({length:count},(_,index)=><SkeletonBl
 export default function LoadingSkeleton({label = "Loading page", variant = "content", tone, className = ""}) {
   return <div className={"skeleton-loading " + className} data-tone={tone}>
     <span role="status" className="sr-only">{label}</span>
-    {variant === "booking" ? <div aria-hidden="true" className="reserve-layout">
+    {variant === "facilities" ? <div aria-hidden="true" className="space-y-6">
+      {[3,2].map((count,index)=><div className="space-y-3" key={index}>
+        <SkeletonBlock className="h-7 w-40"/>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({length:count},(_,i)=><div className="staff-panel space-y-3" key={i}>
+            <SkeletonBlock className="h-5 w-2/3"/><SkeletonBlock className="h-8 w-full"/><SkeletonBlock className="ml-auto h-10 w-16"/>
+          </div>)}
+        </div>
+      </div>)}
+    </div> : variant === "form" ? <div aria-hidden="true" className="grid gap-3 sm:grid-cols-2">
+      {Array.from({length:4},(_,index)=><div key={index} className="space-y-1.5">
+        <SkeletonBlock className="h-4 w-24"/><SkeletonBlock className="h-11 w-full"/>
+      </div>)}
+    </div> : variant === "actions" ? <div aria-hidden="true" className="space-y-3">
+      <SkeletonBlock className="h-6 w-48 max-w-full"/>{blocks(3,"h-12 w-full")}
+    </div> : variant === "booking" ? <div aria-hidden="true" className="reserve-layout">
       <div className="reserve-form space-y-5">
         <div className="grid grid-cols-3 gap-3">{blocks(3,"h-9")}</div>
         <SkeletonBlock className="h-6 w-48 max-w-full"/>

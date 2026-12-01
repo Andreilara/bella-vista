@@ -53,4 +53,5 @@ export default function Audit(){
    {rows.map(a=><tr key={a.id} className="border-t border-line align-top"><td className="whitespace-nowrap p-3 text-ash">{fmtStamp(a.at)}</td><td className="p-3 capitalize">{a.actor}</td><td className={'p-3 font-mono text-xs '+(TONE[a.action]||'')}>{a.action}</td>
     <td className="p-3">{a.ref?.startsWith('BV-')?<Link className="underline underline-offset-4" href={'/admin?ref='+a.ref}>{a.ref}</Link>:a.ref||'·'}</td><td className="p-3 text-ash">{a.detail}</td></tr>)}
    {!rows.length&&<tr><td colSpan={5} className="p-8 text-center text-ash">No entries{q&&' match'}.</td></tr>}</tbody></table></div>}
-  {more&&<button disabled={busy} onClick={()=>load(false,rows.length)} className="pill mt-6 hover:bg-ink hover:text-paper">{busy?'Loading…':'Load more'}</button>}</main>}
+  {rows&&busy&&<LoadingSkeleton label="Loading audit entries" variant="actions" className="mt-4"/>}
+  {more&&<button disabled={busy} onClick={()=>load(false,rows.length)} className="pill mt-6 hover:bg-ink hover:text-paper">Load more</button>}</main>}

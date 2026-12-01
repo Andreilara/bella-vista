@@ -2,11 +2,24 @@
 import {useEffect,useState} from 'react';import Link from 'next/link';
 import {TYPES,EVENTS,fmt,quote,today,addDays,isFree,validate,facilitiesFor} from '../../../lib/rules.js';import {api} from '../../../lib/adminClient.js';
 import {useStaffDraft} from '../../../components/StaffContext';
+import LoadingSkeleton from '../../../components/LoadingSkeleton';
 const DEF={std:2,fam:4,hall:30},fld='w-full fld text-sm',Field=({label,children,className=''})=><label className={'field-stack '+className}>{label}{children}</label>;
 export default function NewBooking(){
  const t=today(),[f,setF,clearDraft]=useStaffDraft('new-booking',{source:'walk-in',type:'std',unit:'',in:t,out:addDays(t,1),guests:2,name:'',phone:'',email:'',event:'',notes:'',pay:true,amount:'',method:'Cash',ref:''}),[busy,setBusy]=useState([]),[err,setErr]=useState(''),[done,setDone]=useState(null),[saving,setSaving]=useState(false);
  const [facilities,setFacilities]=useState(null);
- useEffect(()=>{fetch('/api/bookings').then(r=>r.json()).then(j=>{setBusy(j.busy||[]);setFacilities(j.facilities??null)}).catch(()=>{})},[done]);
+ const [availabilityError,setAvailabilityError]=useState(false),[retry,setRetry]=useState(0);
+ useEffect(()=>{
+  if(done)return;
+  const controller=new AbortController();
+  setFacilities(null);setAvailabilityError(false);
+  fetch('/api/bookings',{cache:'no-store',signal:controller.signal}).then(async response=>{
+   if(!response.ok)throw Error();
+   const data=await response.json();
+   if(!Array.isArray(data.facilities)||!Array.isArray(data.busy))throw Error();
+   if(!controller.signal.aborted){setBusy(data.busy);setFacilities(data.facilities)}
+  }).catch(()=>{if(!controller.signal.aborted)setAvailabilityError(true)});
+  return()=>controller.abort();
+ },[done,retry]);
  const set=(k,v)=>setF(x=>({...x,[k]:v}));
  const free=f.in&&f.out&&f.in<f.out?facilitiesFor(f.type,facilities).filter(row=>isFree(row.unit,f.in,f.out,busy)):[];
  const selected=free.find(row=>row.unit===f.unit)??free[0],unit=selected?.unit??'';
@@ -20,6 +33,9 @@ export default function NewBooking(){
  if(done)return <main className="mx-auto max-w-xl p-6 py-16 md:p-12"><p className="text-sm font-medium text-tile">Saved</p><h1 className="mt-2 text-3xl font-semibold tracking-wide md:text-4xl">{done.id}</h1>
   <p className="mt-4 text-ash">{done.status==='confirmed'?'Booking confirmed: the downpayment was recorded.':'Booking saved as pending. Record the downpayment to confirm it.'} {done.items.map(i=>i.unit).join(', ')} · {done.in} to {done.out} · total {fmt(done.total)}.</p>
   <div className="mt-8 flex flex-wrap gap-3"><Link href={'/admin?ref='+done.id} className="rounded-md bg-tile px-6 py-3 text-sm text-white">Open booking</Link><button onClick={()=>{setDone(null)}} className="pill hover:bg-ink hover:text-paper">New booking</button></div></main>;
+ if(!facilities)return <main className="staff-page"><h1 className="font-display h-lg">New booking</h1>
+  {availabilityError?<div className="mt-5"><p role="alert">Could not load facility availability.</p><button type="button" className="pill mt-3" onClick={()=>{setAvailabilityError(false);setRetry(value=>value+1)}}>Retry</button></div>:<LoadingSkeleton label="Loading booking availability" variant="form" className="mt-6"/>}
+ </main>;
  return <main className="staff-page"><h1 className="font-display h-lg">New booking</h1>
   <form onSubmit={submit} className="mt-6 grid gap-4">
    <fieldset className="staff-panel staff-form-group"><legend className="sr-only">Stay</legend><h2 className="font-display h-sm sm:col-span-2">Stay</h2>

@@ -7,9 +7,14 @@ import limit from '../../../lib/limit.js';
 import {ip} from '../../../lib/ip.js';
 import {mailConfigured} from '../../../lib/mail.js';
 import {linkBookingAfterSignIn} from '../../../lib/customers.js';
+import {SIGNUP_BROWSER_COOKIE,SIGNUP_TTL,signupVerification} from '../../../lib/customers.js';
 
 const error = (message,status=400) => NextResponse.json({error:message},{status});
-export async function GET() {
+export async function GET(request) {
+ if(new URL(request.url).searchParams.get('signup')==='status'){
+  const proof=signupVerification((await cookies()).get(SIGNUP_BROWSER_COOKIE)?.value);
+  return NextResponse.json({verified:Boolean(proof)},{headers:{'Cache-Control':'private, no-store'}});
+ }
  return NextResponse.json({customer:await currentCustomer()},{headers:{'Cache-Control':'private, no-store'}});
 }
 export async function DELETE() {
@@ -43,11 +48,14 @@ export async function POST(req) {
   if(!mailConfigured())return error('Email verification is unavailable right now.',503);
   if(limit('customer-signup:'+email,1,60000))return error('Wait one minute before requesting another link.',429);
   const result=await requestCustomerSignup(email,data.bookingId);
-  return result.ok?NextResponse.json({ok:true}):error('Could not send a verification email. Try again later.',502);
+  if(!result.ok)return error('Could not send a verification email. Try again later.',502);
+  const response=NextResponse.json({ok:true});
+  response.cookies.set(SIGNUP_BROWSER_COOKIE,result.browserToken,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:2*SIGNUP_TTL});
+  return response;
  }
  let user,bookingLinked=false;
  if(data.action==='signup'){
-  const result=registerCustomer(data);
+  const result=registerCustomer({...data,confirm:(await cookies()).get(SIGNUP_BROWSER_COOKIE)?.value});
   if(result.error)return error(result.error);
   user=result.user;
  } else if (data.action === 'verify') {
@@ -62,6 +70,7 @@ export async function POST(req) {
  deleteCustomerSession((await cookies()).get(CUSTOMER_COOKIE)?.value);
  const session = customerSession(user);
  const response = NextResponse.json({customer:user,bookingLinked});
+ if(data.action==='signup')response.cookies.delete(SIGNUP_BROWSER_COOKIE);
  response.cookies.set(CUSTOMER_COOKIE,session.token,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:session.maxAge});
  return response;
 }

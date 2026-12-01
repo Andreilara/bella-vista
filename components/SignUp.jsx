@@ -25,11 +25,25 @@ const groups=[
  {label:'Password',fields:fields.slice(6)}
 ];
 
-export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
+export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}) {
  const [prefill,setPrefill]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[passwordMismatch,setPasswordMismatch]=useState(false),[sentTo,setSentTo]=useState('');
  const [birthdate,setBirthdate]=useState(''),[resendAt,setResendAt]=useState(0),[seconds,setSeconds]=useState(0);
  const [password,setPassword]=useState('');
  const age=ageOn(birthdate);
+ useEffect(()=>{
+  if(confirm||(!sentTo&&!waiting))return;
+  const controller=new AbortController();
+  const check=async()=>{
+   try{
+    const response=await fetch('/api/customer?signup=status',{cache:'no-store',signal:controller.signal});
+    if(response.ok&&(await response.json()).verified&&!controller.signal.aborted)location.reload();
+   }catch{}
+  };
+  check();
+  const timer=setInterval(check,3000);
+  window.addEventListener('focus',check);
+  return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',check)};
+ },[confirm,sentTo,waiting]);
  useEffect(()=>{
   if(!resendAt)return;
   const tick=()=>setSeconds(Math.max(0,Math.ceil((resendAt-Date.now())/1000)));
@@ -54,7 +68,7 @@ export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
   }
   setPasswordMismatch(false);setBusy(true);
   try{
-   const response=await fetch('/api/customer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(confirm?{...data,confirmPassword,action:'signup',confirm,bookingId,signupKey:prefill?.signupKey}:{action:'signup-start',email:data.email,bookingId})});
+   const response=await fetch('/api/customer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(confirm?{...data,confirmPassword,action:'signup',signupKey:prefill?.signupKey}:{action:'signup-start',email:data.email,bookingId})});
    const result=await response.json();
    if(!response.ok)throw Error(result.error);
    if(!confirm){
@@ -82,7 +96,7 @@ export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
       <label htmlFor="signup-email" className="field-label">Email address<RequiredMark/></label>
       <input id="signup-email" name="email" className="fld mt-1" type="email" autoComplete="email" defaultValue={prefill?.email||''} maxLength={120} required readOnly={busy}
        onChange={()=>{setSentTo('');setError('')}}/>
-      {sentTo&&<p role="status" className="mt-3 break-words text-sm text-ash">If <strong>{sentTo}</strong> can be used for a new account, a verification link will arrive shortly. If you already have an account, sign in or reset your password.</p>}
+      {sentTo&&<p role="status" className="mt-3 break-words text-sm text-ash">If <strong>{sentTo}</strong> can be used for a new account, a verification link will arrive shortly. Confirm your email, then return to this browser. The account form will open here automatically.</p>}
      </div>:groups.map(group=><fieldset className="min-w-0" key={group.label}>
       <legend className="mb-3 text-base font-semibold">{group.label}</legend>
       <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">

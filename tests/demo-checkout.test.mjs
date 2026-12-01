@@ -6,6 +6,7 @@ process.env.MAIL_MODE='json';
 process.env.PAYMENT_MODE='mock';
 const {createReservation,addEntry,changeStatus,lookup,recoverReferences}=await import('../lib/bookings.js');
 const {finishVerification,emailVerification,emailPasswordReset,requestCustomerSignup,resetCustomerPassword,authenticateCustomer,customerSession,customerForSession,registerCustomer,linkBookingAfterSignIn}=await import('../lib/customers.js');
+const {confirmSignupEmail,signupVerification}=await import('../lib/customers.js');
 const {getDb,getBooking,ledgerFor}=await import('../lib/db.js');
 const {rewardBalance}=await import('../lib/loyalty.js');
 const {confirmMockPayment,reconcileCheckout,sendCheckoutConfirmation}=await import('../lib/checkout.js');
@@ -14,9 +15,17 @@ const {addDays,today}=await import('../lib/rules.js');
 const {sentMessages}=await import('../lib/mail.js');
 
 const email='demo@example.com';
-async function signupProof(email){
- assert.equal((await requestCustomerSignup(email)).ok,true);
- return new URL(sentMessages().at(-1).text.match(/https?:\/\/\S+/)[0]).searchParams.get('confirm');
+async function signupProof(email,bookingId){
+ const {ok,browserToken}=await requestCustomerSignup(email,bookingId);
+ assert.equal(ok,true);
+ const link=new URL(sentMessages().at(-1).text.match(/https?:\/\/\S+/)[0]);
+ assert.equal(link.pathname,'/verify-email');
+ const token=link.searchParams.get('token');
+ assert.equal(signupVerification(browserToken),null);
+ assert.deepEqual(confirmSignupEmail(token,null),{ok:true,sameBrowser:false});
+ assert.equal(signupVerification(token),null);
+ assert.deepEqual(confirmSignupEmail(token,browserToken),{ok:false});
+ return browserToken;
 }
 const profile=(email,password)=>({firstName:'Demo',lastName:'Guest',email,address:'Test address',birthdate:'1990-01-01',sex:'female',password,confirmPassword:password});
 const guest={name:'Demo Guest',email,phone:'9123456789',type:'std',unit:'Room A',guests:2,
@@ -105,7 +114,7 @@ test('verified registration links only the reservation that opted in',async()=>{
  assert.ok(optedIn.signupKey);
  assert.ok(registerCustomer({...profile,address:''}).error);
  assert.ok(registerCustomer({...profile,birthdate:'2099-01-01'}).error);
- const confirm=await signupProof(email);
+ const confirm=await signupProof(email,optedIn.id);
  assert.match(registerCustomer(profile).error,/Verify this email/);
  assert.match(registerCustomer({...profile,email:'other@example.com',confirm}).error,/Verify this email/);
  const {user}=registerCustomer({...profile,confirm,bookingId:optedIn.id,signupKey:optedIn.signupKey});

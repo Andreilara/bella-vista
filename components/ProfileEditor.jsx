@@ -1,6 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import PasswordChecklist from './PasswordChecklist';
+import LoadingSkeleton from './LoadingSkeleton';
 import {MIN_PASSWORD_LENGTH,strongPassword,PASSWORD_HINT} from '../lib/password-rules.js';
 
 export default function ProfileEditor({staff=false,compact=false,emailChangeToken='',activeSection,onSectionChange}){
@@ -50,7 +51,7 @@ export default function ProfileEditor({staff=false,compact=false,emailChangeToke
    {[['name','Name'],['email','Email'],['password','Password']].map(([value,label])=><button key={value} type="button" aria-pressed={section===value} disabled={busy} onClick={()=>{setSection(value);setPassword('');setFeedback(null)}} className={section===value?'pill !border-tile !bg-fog':'pill'}>{label}</button>)}
   </div>}
   {feedback&&<p className={feedback.error?'text-sm text-red-800':'text-sm text-tile'} role={feedback.error?'alert':'status'}>{feedback.error||feedback.message}</p>}
-  {!profile&&!feedback&&<p role="status" className="text-sm text-ash">Loading account details…</p>}
+  {!profile&&!feedback&&<LoadingSkeleton label="Loading account details" variant="form"/>}
   {profile&&<>
    {token&&(!compact||section==='email')&&<form onSubmit={event=>save(event,'verify-email')}><button className="btn" disabled={busy}>Confirm new email</button></form>}
    {(!compact||section==='name')&&<form className="space-y-3" onSubmit={event=>save(event,'name')}>

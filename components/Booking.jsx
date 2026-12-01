@@ -1,4 +1,5 @@
 'use client';
+import LoadingSkeleton from './LoadingSkeleton';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {m,AnimatePresence,useReducedMotion} from 'framer-motion';import RangeCalendar from './RangeCalendar';import EventPlanner from './EventPlanner';import Link from 'next/link';import PayInfo from './PayInfo';import {PhoneField,EmailField} from './ContactFields';
 import {TYPES,quote,validate,capacityProblem,dateProblem,bookingName,validGuest,validEmail,isFree,today,addDays,fmt,facilitiesFor} from '../lib/rules.js';
@@ -157,7 +158,7 @@ export default function Booking({pick,onTerms}){
    :step===0?<m.div key="s0" {...slide} className="mt-2">
      <h3 ref={stepHeading} data-booking-step="0" tabIndex={-1} id="bv-type" className="reserve-heading">Choose your room or hall<RequiredMark/></h3>
      <div role="group" aria-labelledby="bv-type" className="reserve-options">{Object.entries(TYPES).map(([k,v])=><button key={k} type="button" aria-pressed={f.type===k} onClick={()=>setType(k)} className="reserve-option"><span className="reserve-option-name">{v.name}</span><span className="reserve-option-rate"><strong>{fmt(v.rate)}</strong> / night</span><span className="reserve-option-capacity">{v.min===1?"Up to "+v.max:v.min+"–"+v.max} guests</span>{availability==='ready'&&!availOf(k)&&<span className="text-xs font-semibold text-red-700">Fully booked</span>}</button>)}</div>
-     {availability==='loading'&&<p role="status" className="mt-4 text-sm text-ash">Checking availability?</p>}
+     {availability==='loading'&&<LoadingSkeleton label="Checking availability" variant="form" className="mt-4"/>}
      {availability==='error'&&<p role="alert" className="mt-4 text-sm text-red-800">Could not check availability. <button type="button" onClick={load} className="lnk min-h-11">Retry</button></p>}
      {availability==='ready'&&!free.length&&<p role="status" className="mt-4 rounded-md border-l-4 border-red-700 bg-red-50 px-4 py-3 text-sm text-red-900">{T.name} is fully booked for these dates. {alt.length?`${alt.join(' and ')} ${alt.length>1?'are':'is'} available: choose one above, or pick other dates below.`:'Pick other dates below.'}</p>}
      <div className="reserve-stay-grid"><div><h3 className="reserve-heading">Select your dates<RequiredMark/></h3>{bookAgain&&!datesConfirmed&&<p className="mb-2 text-sm text-ash">Choose new check-in and check-out dates.</p>}<RangeCalendar from={f.in} to={f.out} units={T.units} busy={busy} onChange={selectDates}/></div><div className="reserve-stay-settings">

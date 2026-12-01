@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Logo from './Logo';
 import PayInfo from './PayInfo';
 import ActionDialog from './ActionDialog';
+import LoadingSkeleton from './LoadingSkeleton';
 import {signupDraft} from '../lib/signup-draft.js';
 import {MOCK_METHODS} from '../lib/payment-methods.js';
 import {mockPaymentData} from '../lib/mock-payment-data.js';
@@ -73,6 +74,7 @@ export default function CheckoutResult({booking,mock,enabled,customer,claimable}
    </aside>
    <section className="min-w-0 rounded-2xl border border-line bg-surface p-5 sm:p-6 md:col-start-1 md:row-start-1" aria-label="Checkout actions" aria-busy={busy}>
     {error&&<p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {booking.hosted&&!result&&!error?<LoadingSkeleton label="Checking reservation payment" variant="actions"/>:<>
     {!booking.hosted&&current.status==='pending'&&<PayInfo id={current.id} down={Math.max(0,current.down-current.paid)} dueBy={current.dueBy}/>}
     {mock&&!enabled&&!closed&&!confirmed&&<p role="status">Checkout is unavailable right now.</p>}
     {mock&&enabled&&!closed&&!confirmed&&(
@@ -120,6 +122,7 @@ export default function CheckoutResult({booking,mock,enabled,customer,claimable}
      {!customer&&accountDraft&&<Link className="pill" href={signupHref}>Continue to create an account</Link>}
      {!customer&&claimable&&!accountDraft&&<Link className="pill" href="/sign-up">Create an account</Link>}
     </div>}
+    </>}
    </section>
   </div>
  </main>;

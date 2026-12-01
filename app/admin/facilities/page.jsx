@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react';
 import {api} from '../../../lib/adminClient.js';
 import {fmt,TYPES} from '../../../lib/rules.js';
 import ActionDialog from '../../../components/ActionDialog';
+import LoadingSkeleton from '../../../components/LoadingSkeleton';
 
 const STATUS={available:'Available',maintenance:'Under maintenance',inactive:'Inactive'};
 const STATUS_TONE={available:'bg-emerald-50 text-emerald-900',maintenance:'bg-amber-50 text-amber-900',inactive:'bg-fog text-ash'};
@@ -90,6 +91,6 @@ export default function Facilities(){
      <div className="mt-auto flex justify-end border-t border-line pt-3"><button type="button" className="pill" onClick={()=>{setError('');setEditor(row)}}>Edit<span className="sr-only"> {row.name}</span></button></div>
     </li>)}</ul>:<p className="text-sm text-ash">No facilities in this category.</p>}
    </section>;
-  })}</div>:!error&&<p className="mt-5" role="status">Loading facilities…</p>}
+  })}</div>:!error&&<LoadingSkeleton label="Loading facilities" variant="facilities" className="mt-6"/>}
  </main>;
 }

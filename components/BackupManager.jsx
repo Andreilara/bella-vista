@@ -47,7 +47,7 @@ export default function BackupManager(){
   <div className="card mt-5 p-5"><h3 className="text-lg font-semibold">2. Restore from a backup</h3>
    <label className="field-label mt-4" htmlFor="bk-file">Backup file (.zip)</label>
    <input id="bk-file" ref={input} type="file" accept=".zip,application/zip" disabled={busy} onChange={choose} className="mt-1 block w-full max-w-md text-sm"/>
-   {busy&&!pv&&<p role="status" className="mt-3 text-sm text-ash">Checking the file…</p>}
+   {busy&&!pv&&<LoadingSkeleton label="Checking backup file" variant="form" className="mt-3"/>}
    {pv&&<div className="mt-4 rounded-md border border-line bg-fog/50 p-4"><p className="font-semibold">Backup from {when(pv.madeAt)}</p>
     <p className="mt-2 text-sm">{plural(pv.bookings,'booking')}, {plural(pv.staff,'staff account')}, {plural(pv.reviews,'review')}</p>
     <p className="mt-3 text-sm font-medium text-red-700">Restoring replaces current site data and signs everyone out.</p>
