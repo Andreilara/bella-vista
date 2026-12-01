@@ -25,10 +25,11 @@ const groups=[
  {label:'Password',fields:fields.slice(6)}
 ];
 
-export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}) {
+export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail,expired}) {
  const [prefill,setPrefill]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[passwordMismatch,setPasswordMismatch]=useState(false),[sentTo,setSentTo]=useState('');
  const [birthdate,setBirthdate]=useState(''),[resendAt,setResendAt]=useState(0),[seconds,setSeconds]=useState(0);
  const [password,setPassword]=useState('');
+ const [emailConfirmed,setEmailConfirmed]=useState(verified),[resendNotice,setResendNotice]=useState('');
  const age=ageOn(birthdate);
  useEffect(()=>{
   if(confirm||(!sentTo&&!waiting))return;
@@ -36,7 +37,7 @@ export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}
   const check=async()=>{
    try{
     const response=await fetch('/api/customer?signup=status',{cache:'no-store',signal:controller.signal});
-    if(response.ok&&(await response.json()).verified&&!controller.signal.aborted)location.reload();
+    if(response.ok&&!controller.signal.aborted)setEmailConfirmed((await response.json()).verified);
    }catch{}
   };
   check();
@@ -72,7 +73,8 @@ export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}
    const result=await response.json();
    if(!response.ok)throw Error(result.error);
    if(!confirm){
-    setSentTo(data.email);setSeconds(60);setResendAt(Date.now()+60000);
+    if(sentTo)setResendNotice(`A new verification email has been sent to ${data.email}.`);
+    setEmailConfirmed(false);setSentTo(data.email);setSeconds(60);setResendAt(Date.now()+60000);
     setBusy(false);
     return;
    }
@@ -87,17 +89,22 @@ export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}
   <div className="mt-6 grid overflow-hidden rounded-2xl border border-line bg-surface lg:grid-cols-[minmax(0,.7fr)_minmax(0,1fr)]">
    <div aria-hidden="true" className="hidden bg-night lg:block lg:bg-[url('/experience/house-entrance.webp')] lg:bg-cover lg:bg-center"/>
    <section className="min-w-0 px-5 py-7 sm:px-9 sm:py-9" aria-labelledby="signup-title">
-    <h1 id="signup-title" className="font-display h-lg">Create an account</h1>
+    <h1 id="signup-title" className="font-display h-lg">{sentTo?'Check your inbox':'Create an account'}</h1>
     {bookingHref&&<p className="mt-3 break-words text-sm">Reservation <strong>{bookingId}</strong> &middot; <Link className="lnk" href={bookingHref} onClick={()=>clearSignupDraft(bookingId)}>View reservation</Link></p>}
     {expired&&<p role="alert" className="mt-3 text-sm text-red-800">This link has expired or was already used. Request a new link below.</p>}
-    <p className="mt-2 text-sm text-ash">{confirm?'All fields are required.':'Verify your email to create an account.'}</p>
+    {!sentTo&&<p className="mt-2 text-sm text-ash">{confirm?'All fields are required.':'Verify your email to create an account.'}</p>}
     <form key={prefill?'prefilled':'empty'} className="mt-6 space-y-6" onSubmit={submit}>
-     {!confirm?<div>
+     {!confirm?(sentTo?<div className="space-y-3">
+      <input type="hidden" name="email" value={sentTo}/>
+      <p className="break-words">We've sent a verification link to {sentTo}. Click the "Confirm Email Address" button in the email to verify it. The link expires in 24 hours.</p>
+      <p className="text-sm text-ash">Didn't get it? Check your spam folder or <button type="submit" className="lnk" disabled={busy||seconds>0}>Resend email</button>.</p>
+      {seconds>0&&<p className="text-sm text-ash">Resend available in {seconds}s.</p>}
+      {resendNotice&&<p role="status" className="text-sm text-tile">{resendNotice}</p>}
+     </div>:<div>
       <label htmlFor="signup-email" className="field-label">Email address<RequiredMark/></label>
       <input id="signup-email" name="email" className="fld mt-1" type="email" autoComplete="email" defaultValue={prefill?.email||''} maxLength={120} required readOnly={busy}
        onChange={()=>{setSentTo('');setError('')}}/>
-      {sentTo&&<p role="status" className="mt-3 break-words text-sm text-ash">If <strong>{sentTo}</strong> can be used for a new account, a verification link will arrive shortly. Confirm your email, then return to this browser. The account form will open here automatically.</p>}
-     </div>:groups.map(group=><fieldset className="min-w-0" key={group.label}>
+     </div>):groups.map(group=><fieldset className="min-w-0" key={group.label}>
       <legend className="mb-3 text-base font-semibold">{group.label}</legend>
       <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
        {group.fields.map(({label,name,...input})=><div key={name} className={['email','address'].includes(name)?'sm:col-span-2':undefined}>
@@ -116,9 +123,10 @@ export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}
       </div>
      </fieldset>)}
      {error&&<p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
-     <div className="border-t border-line pt-5">
-      <button className="btn w-full sm:w-auto" disabled={busy||(!confirm&&seconds>0)}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':seconds>0?`Resend in ${seconds}s`:sentTo?'Resend verification link':'Send verification link'}</button>
-     </div>
+     {!sentTo&&<div className="border-t border-line pt-5">
+      <button className="btn w-full sm:w-auto" disabled={busy}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':'Send verification link'}</button>
+     </div>}
+     {!confirm&&emailConfirmed&&<Link href="/sign-up?continue=1" prefetch={false} className="btn inline-block">Continue to create account</Link>}
     </form>
    </section>
   </div>

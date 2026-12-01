@@ -9,6 +9,7 @@ export default{
  // Gallery photos are resized and served as AVIF/WebP automatically (install sharp for the fastest conversion).
  serverExternalPackages:['libsql'],
  outputFileTracingExcludes:{'/*':['./data/**','./.env*','./.vercel/**','./.next/npm-audit-cache/**']},
+ outputFileTracingIncludes:{'/api/**':['./public/fonts/manrope-latin-wght-normal.woff2','./public/fonts/manrope-latin-ext-wght-normal.woff2']},
  images:{formats:['image/avif','image/webp'],deviceSizes:[640,828,1080,1280,1600,1920],qualities:[50,74,75,76,82,84,85,86,88,90,92],minimumCacheTTL:60*60*24*30},
  async headers(){return[
   {source:'/:path*',headers:SECURITY},

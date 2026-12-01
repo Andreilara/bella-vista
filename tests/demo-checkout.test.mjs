@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 
 process.env.DB_PATH=':memory:';
 process.env.MAIL_MODE='json';
@@ -22,12 +23,22 @@ async function signupProof(email,bookingId){
  assert.equal(link.pathname,'/verify-email');
  const token=link.searchParams.get('token');
  assert.equal(signupVerification(browserToken),null);
- assert.deepEqual(confirmSignupEmail(token,null),{ok:true,sameBrowser:false});
+ assert.deepEqual(confirmSignupEmail(token),{status:'confirmed'});
  assert.equal(signupVerification(token),null);
- assert.deepEqual(confirmSignupEmail(token,browserToken),{ok:false});
+ assert.deepEqual(confirmSignupEmail(token),{status:'already'});
  return browserToken;
 }
 const profile=(email,password)=>({firstName:'Demo',lastName:'Guest',email,address:'Test address',birthdate:'1990-01-01',sex:'female',password,confirmPassword:password});
+test('expired email links cannot authorize account creation',async()=>{
+ const {browserToken}=await requestCustomerSignup('expired-signup@example.com');
+ const url=new URL(sentMessages().at(-1).text.match(/https?:\/\/\S+/)[0]);
+ const token=url.searchParams.get('token');
+ const key=createHash('sha256').update('signup-link:'+token).digest('hex');
+ getDb().prepare('UPDATE customer_verifications SET expires_at=? WHERE token=?').run(Date.now()-1,key);
+ assert.deepEqual(confirmSignupEmail(token),{status:'expired'});
+ assert.deepEqual(confirmSignupEmail('invalid'),{status:'invalid'});
+ assert.equal(signupVerification(browserToken),null);
+});
 const guest={name:'Demo Guest',email,phone:'9123456789',type:'std',unit:'Room A',guests:2,
  in:addDays(today(),3),out:addDays(today(),4)};
 
