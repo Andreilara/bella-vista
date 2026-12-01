@@ -73,7 +73,8 @@ function Dashboard(){
  for(const booking of live){
   if(booking.in<=t&&t<booking.out&&!inUse.has(booking.unit))inUse.set(booking.unit,booking);
  }
- const available=Object.values(TYPES).reduce((count,type)=>count+type.units.filter(unit=>!inUse.has(unit)).length,0);
+ const facilities=data.facilities??[];
+ const available=facilities.filter(row=>row.status==='available'&&!inUse.has(row.unit)).length;
  const pending=rows.filter(booking=>stat(booking)==="pending").length;
  const filter=status=>{setSt(status);document.getElementById("reservation-queue")?.scrollIntoView({block:"start"})};
  return <main className="staff-page desk-page">{loadWarning}
@@ -87,9 +88,9 @@ function Dashboard(){
    </section>
    <section className="desk-register staff-panel" aria-labelledby="room-register-heading">
     <h2 id="room-register-heading" className="font-display h-md">Room register</h2>
-    <ul>{Object.values(TYPES).map(type=><li className="desk-room-group" key={type.name}><h3>{type.name}</h3><ul>{type.units.map(unit=>{
-     const booking=inUse.get(unit),status=booking?.status==="pending"?"Pending":booking?"Occupied":"Available";
-     return <li key={unit}><div className="desk-unit">{booking?<button type="button" onClick={()=>setOpen(booking.id)} aria-label={"Manage booking for "+unit}>{unit}</button>:<span>{unit}</span>}<span className="desk-unit-status" data-state={status.toLowerCase()}>{status}</span></div></li>;
+    <ul>{Object.entries(TYPES).map(([key,type])=><li className="desk-room-group" key={key}><h3>{type.name}</h3><ul>{facilities.filter(row=>row.type===key).map(({unit,name,status:facilityStatus})=>{
+     const booking=inUse.get(unit),status=booking?.status==="pending"?"Pending":booking?"Occupied":facilityStatus==='maintenance'?'Maintenance':facilityStatus==='inactive'?'Inactive':'Available';
+     return <li key={unit}><div className="desk-unit">{booking?<button type="button" onClick={()=>setOpen(booking.id)} aria-label={"Manage booking for "+name}>{name}</button>:<span>{name}</span>}<span className="desk-unit-status" data-state={status.toLowerCase()}>{status}</span></div></li>;
     })}</ul></li>)}</ul>
    </section>
   </div>

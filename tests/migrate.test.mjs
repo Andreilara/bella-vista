@@ -15,14 +15,14 @@ test('a database made by the previous version (schema v1) upgrades in place with
   d.prepare("INSERT INTO bookings(id,group_id,token,type,unit,check_in,check_out,guests,name,email,phone,total,down,status,created_at,updated_at) VALUES('BV-V1000001','BV-V1000001','t','std','Room A','2030-02-01','2030-02-03',2,'Old V1','o@x.com','0917123',7000,3500,'confirmed',1,1)").run();`],{encoding:'utf8'});
  assert.equal(mk.status,0,mk.stderr);
  const run=()=>spawnSync(process.execPath,['--no-warnings','--input-type=module','-e',`import {listBookings,getDb,groupMoney} from ${JSON.stringify(lib)};const b=listBookings()[0];console.log(JSON.stringify({n:listBookings().length,id:b.id,source:b.source,refundable:b.refundable,ver:getDb().prepare('PRAGMA user_version').get().user_version,money:groupMoney('BV-V1000001')}))`],{encoding:'utf8',env:{...process.env,DB_PATH:file}});
- const r=run();assert.equal(r.status,0,r.stderr);const o=JSON.parse(r.stdout);assert.deepEqual(o,{n:1,id:'BV-V1000001',source:'online',refundable:null,ver:9,money:{paid:0,charges:0}});
- assert.equal(JSON.parse(run().stdout).ver,9)});   // running it again is harmless
+ const r=run();assert.equal(r.status,0,r.stderr);const o=JSON.parse(r.stdout);assert.deepEqual(o,{n:1,id:'BV-V1000001',source:'online',refundable:null,ver:13,money:{paid:0,charges:0}});
+ assert.equal(JSON.parse(run().stdout).ver,13)});   // running it again is harmless
 test('upgrading to schema v4 adds the gallery and password-reset tables, and keeps an existing v3 database working',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bv-')),file=dir+'/v3.db',lib=pathToFileURL(path.resolve('lib/db.js')).href;
  const run=code=>spawnSync(process.execPath,['--no-warnings','--input-type=module','-e',code],{encoding:'utf8',env:{...process.env,DB_PATH:file}});
  let r=run(`import {getDb} from ${JSON.stringify(lib)};const d=getDb();d.exec('DROP TABLE gallery;DROP TABLE reset_requests;PRAGMA user_version=3');console.log('ok')`);assert.equal(r.status,0,r.stderr);
  r=run(`import {getDb} from ${JSON.stringify(lib)};const d=getDb(),t=d.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name);console.log(JSON.stringify({g:t.includes('gallery'),r:t.includes('reset_requests'),v:d.prepare('PRAGMA user_version').get().user_version}))`);
- assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),{g:true,r:true,v:9})});
+ assert.equal(r.status,0,r.stderr);assert.deepEqual(JSON.parse(r.stdout),{g:true,r:true,v:13})});
 
 test('schema v8 customer accounts remain active after the upgrade',()=>{
  const {DatabaseSync}=process.getBuiltinModule('node:sqlite');

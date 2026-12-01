@@ -8,6 +8,29 @@ import {fmtDate} from '../../../lib/format.js';
 
 const DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const STATUSES=['pending','confirmed','completed','cancelled','expired'];
+function FacilityPopularityPie({facilities}){
+ const total=facilities.reduce((sum,facility)=>sum+facility.bookings,0);
+ if(!total)return <p className="report-empty">No confirmed or completed bookings in this period.</p>;
+ const point=portion=>[50+49*Math.sin(portion*2*Math.PI),50-49*Math.cos(portion*2*Math.PI)];
+ let start=0;
+ const slices=facilities.map(({type,name,bookings:count})=>{
+  const portion=count/total;
+  const from=point(start),to=point(start+portion);
+  start+=portion;
+  return {status:type,name,count,portion,path:`M50 50 L${from.join(' ')} A49 49 0 ${portion>.5?1:0} 1 ${to.join(' ')} Z`};
+ });
+ return <div className="mt-3 space-y-4">
+  <svg viewBox="0 0 100 100" className="mx-auto block w-40 max-w-full" aria-hidden="true">
+   {slices.filter(slice=>slice.count).map(({status,portion,path})=>portion===1
+    ?<circle key={status} data-status={status} className="report-pie-slice" cx="50" cy="50" r="49"/>
+    :<path key={status} data-status={status} className="report-pie-slice" d={path}/>)}
+  </svg>
+  <dl className="report-ledger">{slices.map(({status,name,count,portion})=><div key={status}>
+   <dt><i className="report-status-marker" data-status={status} aria-hidden="true"/>{name}</dt>
+   <dd>{count} · {new Intl.NumberFormat('en',{style:'percent',maximumFractionDigits:1}).format(portion)}</dd>
+  </div>)}</dl>
+ </div>;
+}
 const monthEnd=(year,month)=>new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);
 
 function presets(){
@@ -123,6 +146,11 @@ export default function Reports(){
     <section className="report-section" aria-labelledby="report-status">
      <h2 id="report-status" className="font-display h-md">Booking status</h2>
      {totals.bookings?<dl className="report-ledger">{STATUSES.map(status=><div key={status}><dt className="capitalize"><i className="report-status-marker" data-status={status} aria-hidden="true"/>{status}</dt><dd>{totals[status]}</dd></div>)}</dl>:<p className="report-empty">No bookings in this period.</p>}
+    </section>
+    <section className="report-section" aria-labelledby="report-popularity">
+     <h2 id="report-popularity" className="font-display h-md">Popularity</h2>
+     <p className="mt-1 text-sm text-ash">Confirmed and completed bookings by facility.</p>
+     <FacilityPopularityPie facilities={data.byType}/>
     </section>
     <section className="report-section" aria-labelledby="report-weekday">
      <h2 id="report-weekday" className="font-display h-md">Check-ins by weekday</h2>

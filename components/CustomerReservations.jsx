@@ -4,6 +4,9 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import Logo from './Logo';
 import LoadingSkeleton from './LoadingSkeleton';
+import CancellationDialog from './CancellationDialog';
+import ProfileEditor from './ProfileEditor';
+import ActionDialog from './ActionDialog';
 import {Stars} from './Reviews';
 import {checkoutReached,fmt,today} from '../lib/rules.js';
 import {fmtDate} from '../lib/format.js';
@@ -18,6 +21,12 @@ const status={
 
 export default function CustomerReservations() {
  const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[editing,setEditing]=useState(null);
+ const [settingsOpen,setSettingsOpen]=useState(false);
+ const [emailChangeToken,setEmailChangeToken]=useState('');
+ useEffect(()=>{
+  const token=new URLSearchParams(window.location.search).get('verifyEmailChange');
+  if(token){setEmailChangeToken(token);setSettingsOpen(true)}
+ },[]);
  async function load() {
   try {
    const response=await fetch('/api/customer/reservations',{cache:'no-store'});
@@ -26,7 +35,13 @@ export default function CustomerReservations() {
    setData(await response.json());setError('');
   } catch {setError('Could not load your reservations.')}
  }
- useEffect(()=>{load()},[]);
+ useEffect(()=>{
+  load();
+  const refresh=()=>{if(!document.hidden)load()};
+  const timer=setInterval(refresh,30000);
+  window.addEventListener('focus',refresh);
+  return()=>{clearInterval(timer);window.removeEventListener('focus',refresh)};
+ },[]);
  async function action(body) {
   setBusy(true);setError('');
   if(body.action==='review')setEditing(current=>({...current,error:''}));
@@ -38,7 +53,7 @@ export default function CustomerReservations() {
    setEditing(null);await load();
   } catch(e){
    const message=e.message||'Could not update the reservation.';
-   if(body.action==='review')setEditing(current=>({...current,error:message}));
+   if(['review','cancel'].includes(body.action))setEditing(current=>({...current,error:message}));
    else setError(message);
   } finally{setBusy(false)}
  }
@@ -59,8 +74,12 @@ export default function CustomerReservations() {
     <h1 className="font-display h-xl">My Reservations</h1>
     {data?.user?.email&&<p className="mt-1 break-all text-sm text-ash">{data.user.email}</p>}
    </div>
-   <Link className="btn" href="/?reserve=1#reserve">Make a reservation</Link>
+   <div className="flex flex-wrap gap-2"><button type="button" className="pill" onClick={()=>setSettingsOpen(true)}>Account settings</button><Link className="btn" href="/?reserve=1#reserve">Make a reservation</Link></div>
   </div>
+  {settingsOpen&&<ActionDialog title="Account settings" wide onClose={()=>setSettingsOpen(false)}>
+   <ProfileEditor compact emailChangeToken={emailChangeToken}/>
+   <div className="mt-5 flex justify-end border-t border-line pt-4"><button type="button" className="pill" onClick={()=>setSettingsOpen(false)}>Close</button></div>
+  </ActionDialog>}
   {error&&<p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{error} <button className="lnk" onClick={load}>Refresh</button></p>}
   {!data&&!error&&<LoadingSkeleton label="Loading your reservations" variant="account" className="mt-6"/>}
   {data&&<div className="mt-7 grid items-start gap-y-7 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,.44fr)] lg:gap-x-8">
@@ -102,29 +121,40 @@ export default function CustomerReservations() {
          {booking.canCancel&&(!booking.hosted||booking.status==='confirmed')&&<button className="pill" disabled={busy} onClick={()=>setEditing({id:booking.id,action:'reschedule'})}>Reschedule</button>}
          {booking.canCancel&&<button className="lnk inline-flex min-h-11 items-center px-2 text-sm" disabled={busy} onClick={()=>setEditing({id:booking.id,action:'cancel'})}>Cancel reservation</button>}
         </div>
+        {booking.cancellation&&<p className="mt-3 text-sm"><strong>Cancellation reason:</strong> {booking.cancellation.reason}{booking.cancellation.details&&<> · {booking.cancellation.details}</>}</p>}
         {booking.review&&<div className="mt-4 border-t border-line pt-3">
          <p className="text-sm text-ash">Your review &middot; {booking.review.status==='approved'?'Published':booking.review.status==='rejected'?'Declined':'Awaiting approval'}</p>
          <Stars n={booking.review.rating} className="mt-1 block"/>
          <p className="mt-1 break-words text-sm">{booking.review.text}</p>
+         <p className="mt-1 text-sm text-ash">Shown as {booking.review.name}</p>
+         <button type="button" className="pill mt-2" disabled={busy} onClick={()=>setEditing({id:booking.id,action:'review'})}>Edit review</button>
         </div>}
-        {editing?.id===booking.id&&<form className="mt-4 rounded-lg border border-line bg-paper p-3 sm:p-4" onSubmit={e=>{
-         e.preventDefault();const fields=Object.fromEntries(new FormData(e.currentTarget));action({id:editing.id,action:editing.action,...fields})
+        {editing?.id===booking.id&&editing.action==='cancel'&&<CancellationDialog
+         busy={busy} error={editing.error} onClose={()=>setEditing(null)}
+         policy={booking.cancel?.refundable?'The hotel will arrange any eligible refund.':'Payments are non-refundable within three days of check-in.'}
+         onConfirm={fields=>action({id:booking.id,action:'cancel',...fields})}/>}
+        {editing?.id===booking.id&&editing.action!=='cancel'&&<form className="mt-4 rounded-lg border border-line bg-paper p-3 sm:p-4" onSubmit={e=>{
+         e.preventDefault();const fields=Object.fromEntries(new FormData(e.currentTarget));
+         if(editing.action==='review')fields.isAnonymous=fields.isAnonymous==='on';
+         action({id:editing.id,action:editing.action,...fields})
         }}>
          {editing.action==='review'?<>
           <label className="field-label" htmlFor={'rating-'+booking.id}>Rating</label>
-          <select id={'rating-'+booking.id} name="rating" className="fld mt-1 sm:max-w-48" defaultValue="" required>
+          <select id={'rating-'+booking.id} name="rating" className="fld mt-1 sm:max-w-48" defaultValue={booking.review?.rating??''} required>
            <option value="" disabled>Choose a rating</option>
            {[5,4,3,2,1].map(rating=><option key={rating} value={rating}>{rating} {rating===1?'star':'stars'}</option>)}
           </select>
           <label className="field-label mt-3" htmlFor={'review-'+booking.id}>Your review</label>
-          <textarea id={'review-'+booking.id} name="text" className="fld mt-1" rows={4} minLength={10} maxLength={600} required/>
+          <textarea id={'review-'+booking.id} name="text" className="fld mt-1" rows={4} minLength={10} maxLength={600} defaultValue={booking.review?.text??''} required/>
+          <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="isAnonymous" defaultChecked={booking.review?.isAnonymous??true}/> Post as anonymous</label>
+          <p className="text-sm text-ash">If unchecked, readers see your masked name.</p>
           <p className="mt-1 text-sm text-ash">Our team checks reviews before they appear on the site.</p>
           {editing.error&&<p className="mt-2 text-sm text-red-800" role="alert">{editing.error}</p>}
-         </>:editing.action==='cancel'?<p className="text-sm">{booking.cancel?.refundable?'The hotel will arrange any eligible refund.':'This cancellation is non-refundable.'}</p>:<div className="grid gap-3 sm:grid-cols-2">
+         </>:<div className="grid gap-3 sm:grid-cols-2">
           <label className="min-w-0 text-sm font-semibold">Check-in<input name="in" type="date" className="fld mt-1" min={today()} required/></label>
           <label className="min-w-0 text-sm font-semibold">Check-out<input name="out" type="date" className="fld mt-1" min={today()} required/></label>
          </div>}
-         <div className="mt-3 flex flex-wrap gap-2"><button className="btn" disabled={busy}>{busy?'Saving...':editing.action==='review'?'Submit review':editing.action==='cancel'?'Confirm cancellation':'Save new dates'}</button><button className="pill" type="button" disabled={busy} onClick={()=>setEditing(null)}>{editing.action==='review'?'Close':'Keep reservation'}</button></div>
+         <div className="mt-3 flex flex-wrap gap-2"><button className="btn" disabled={busy}>{busy?'Saving...':editing.action==='review'?'Submit review':'Save new dates'}</button><button className="pill" type="button" disabled={busy} onClick={()=>setEditing(null)}>{editing.action==='review'?'Close':'Keep reservation'}</button></div>
         </form>}
        </li>;
       })}</ul>}
@@ -133,6 +163,7 @@ export default function CustomerReservations() {
    </div>
    {rewards&&<aside className="min-w-0 rounded-xl border border-line bg-fog p-5" aria-labelledby="loyalty-title">
     <h2 id="loyalty-title" className="font-display h-md">Loyalty rewards</h2>
+    <p className="mt-1 text-sm text-ash">Earn 1 point per {fmt(rewards.earnPerPesos)} paid toward your reservation, including downpayments.</p>
     <p className="mt-2 text-xl font-semibold tabular-nums">{points} {points===1?'point':'points'}</p>
     <p className="mt-1 text-sm text-ash">{points>=rewards.points?fmt(rewards.discount)+' off available':(rewards.points-points)+' more until '+fmt(rewards.discount)+' off'}</p>
     <progress className="mt-3 block h-2 w-full accent-tile" aria-label="Progress toward a reward" max={rewards.points} value={Math.min(rewards.points,points)}/>

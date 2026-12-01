@@ -4,6 +4,9 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {LogoFull} from './Logo';
 import RequiredMark from './RequiredMark';
+import {ageOn,today} from '../lib/rules.js';
+import {MIN_PASSWORD_LENGTH,strongPassword,PASSWORD_HINT} from '../lib/password-rules.js';
+import PasswordChecklist from './PasswordChecklist';
 import {signupDraft,clearSignupDraft} from '../lib/signup-draft.js';
 
 const fields=[
@@ -11,10 +14,10 @@ const fields=[
  {name:'lastName',label:'Last name',autoComplete:'family-name',maxLength:79},
  {name:'email',label:'Email',type:'email',autoComplete:'email',maxLength:120},
  {name:'address',label:'Address',autoComplete:'street-address',maxLength:250},
- {name:'age',label:'Age',type:'number',min:18,max:120,step:1},
- {name:'gender',label:'Gender'},
- {name:'password',label:'Password',type:'password',autoComplete:'new-password',minLength:8,maxLength:128},
- {name:'confirmPassword',label:'Retype password',type:'password',autoComplete:'new-password',minLength:8,maxLength:128}
+ {name:'birthdate',label:'Date of birth',type:'date',autoComplete:'bday'},
+ {name:'sex',label:'Sex'},
+ {name:'password',label:'Password',type:'password',autoComplete:'new-password',minLength:MIN_PASSWORD_LENGTH,maxLength:128},
+ {name:'confirmPassword',label:'Confirm password',type:'password',autoComplete:'new-password',minLength:MIN_PASSWORD_LENGTH,maxLength:128}
 ];
 
 const groups=[
@@ -24,6 +27,16 @@ const groups=[
 
 export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
  const [prefill,setPrefill]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[passwordMismatch,setPasswordMismatch]=useState(false),[sentTo,setSentTo]=useState('');
+ const [birthdate,setBirthdate]=useState(''),[resendAt,setResendAt]=useState(0),[seconds,setSeconds]=useState(0);
+ const [password,setPassword]=useState('');
+ const age=ageOn(birthdate);
+ useEffect(()=>{
+  if(!resendAt)return;
+  const tick=()=>setSeconds(Math.max(0,Math.ceil((resendAt-Date.now())/1000)));
+  tick();
+  const timer=setInterval(tick,1000);
+  return()=>clearInterval(timer);
+ },[resendAt]);
  useEffect(()=>setPrefill(signupDraft(bookingId)),[bookingId]);
  const bookingHref=prefill?.token?'/checkout/'+bookingId+'?t='+encodeURIComponent(prefill.token):'';
  async function submit(event){
@@ -31,6 +44,9 @@ export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
   setError('');
   const form=event.currentTarget;
   const {confirmPassword,...data}=Object.fromEntries(new FormData(form));
+  if(!confirm&&seconds>0)return;
+  if(confirm&&(age===null||age<18)){setError('You must be at least 18 to create an account.');return}
+  if(confirm&&!strongPassword(data.password)){setError(PASSWORD_HINT);return}
   if(confirm&&data.password!==confirmPassword){
    setPasswordMismatch(true);
    form.elements.namedItem('confirmPassword').focus();
@@ -38,11 +54,11 @@ export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
   }
   setPasswordMismatch(false);setBusy(true);
   try{
-   const response=await fetch('/api/customer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(confirm?{...data,action:'signup',confirm,bookingId,signupKey:prefill?.signupKey}:{action:'signup-start',email:data.email,bookingId})});
+   const response=await fetch('/api/customer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(confirm?{...data,confirmPassword,action:'signup',confirm,bookingId,signupKey:prefill?.signupKey}:{action:'signup-start',email:data.email,bookingId})});
    const result=await response.json();
    if(!response.ok)throw Error(result.error);
    if(!confirm){
-    setSentTo(data.email);
+    setSentTo(data.email);setSeconds(60);setResendAt(Date.now()+60000);
     setBusy(false);
     return;
    }
@@ -72,22 +88,22 @@ export default function SignUp({bookingId,confirm,verifiedEmail,expired}) {
       <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
        {group.fields.map(({label,name,...input})=><div key={name} className={['email','address'].includes(name)?'sm:col-span-2':undefined}>
         <label className="field-label" htmlFor={'signup-'+name}>{label}<RequiredMark/></label>
-        {name==='gender'?<select id="signup-gender" name="gender" className="fld mt-1" defaultValue="" required>
-         <option value="" disabled>Select an option</option><option value="woman">Woman</option><option value="man">Man</option>
-         <option value="nonbinary">Nonbinary</option><option value="other">Other</option><option value="prefer-not-to-say">Prefer not to say</option>
+        {name==='sex'?<select id="signup-sex" name="sex" className="fld mt-1" defaultValue="" required>
+         <option value="" disabled>Select an option</option><option value="male">Male</option><option value="female">Female</option>
         </select>:<input id={'signup-'+name} name={name} className="fld mt-1" required defaultValue={name==='email'?verifiedEmail:input.type==='password'?'':prefill?.[name]||''} readOnly={name==='email'}
-         onChange={input.type==='password'?()=>setPasswordMismatch(false):undefined}
+         onChange={name==='birthdate'?e=>setBirthdate(e.target.value):input.type==='password'?e=>{setPasswordMismatch(false);if(name==='password')setPassword(e.target.value)}:undefined}
+         max={name==='birthdate'?today():undefined}
          aria-invalid={name==='confirmPassword'&&passwordMismatch?true:undefined}
-         aria-describedby={name==='age'?'signup-age-hint':name==='password'?'signup-password-hint':name==='confirmPassword'&&passwordMismatch?'signup-password-error':undefined} {...input}/>}
+         aria-describedby={name==='birthdate'?'signup-age-hint':name==='password'?'signup-password-hint':name==='confirmPassword'&&passwordMismatch?'signup-password-error':undefined} {...input}/>}
         {name==='confirmPassword'&&passwordMismatch&&<p id="signup-password-error" className="mt-1 text-sm text-red-800" role="alert">Passwords do not match.</p>}
-        {name==='age'&&<p id="signup-age-hint" className="mt-1 text-sm text-ash">You must be at least 18.</p>}
-        {name==='password'&&<p id="signup-password-hint" className="mt-1 text-sm text-ash">Use at least 8 characters.</p>}
+        {name==='birthdate'&&<p id="signup-age-hint" className="mt-1 text-sm text-ash">{age!==null&&<>Age {age}. </>}You must be at least 18.</p>}
+        {name==='password'&&<PasswordChecklist id="signup-password-hint" password={password}/>}
        </div>)}
       </div>
      </fieldset>)}
      {error&&<p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
      <div className="border-t border-line pt-5">
-      <button className="btn w-full sm:w-auto" disabled={busy}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':sentTo?'Resend verification link':'Send verification link'}</button>
+      <button className="btn w-full sm:w-auto" disabled={busy||(!confirm&&seconds>0)}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':seconds>0?`Resend in ${seconds}s`:sentTo?'Resend verification link':'Send verification link'}</button>
      </div>
     </form>
    </section>

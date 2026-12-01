@@ -39,6 +39,14 @@ test('confirming a booking emails the guest once, not on a repeated confirm',asy
  const count=sentMessages().length,r=createReservation(base({unit:'Room C'}));await waitForMail(count+1);const n0=sentMessages().length;
  addEntry(r.id,{kind:'payment',amount:r.down,method:'Cash',confirm:true},'admin');await waitForMail(n0+1);
  assert.equal(sentMessages().length,n0+1);assert.match(sentMessages().at(-1).subject,/confirmed/);
+ const [attachment]=sentMessages().at(-1).attachments;
+ assert.equal(attachment.filename,`Bella-Vista-Voucher-${r.id}.pdf`);
+ assert.equal(attachment.contentType,'application/pdf');
+ const pdf=Buffer.from(attachment.content,attachment.encoding||'base64').toString();
+ assert.match(pdf,/^%PDF-1\.4/);
+ assert.ok(pdf.includes(r.id));
+ const start=Number(pdf.match(/startxref\n(\d+)/)[1]);
+ assert.equal(pdf.slice(start,start+4),'xref');
  changeStatus(r.id,'confirmed','admin');await flush();assert.equal(sentMessages().length,n0+1)});
 test('staff-created bookings do not send the online-booking email',async()=>{
  const n0=sentMessages().length;createReservation(base({in:addDays(today(),40),out:addDays(today(),41)}),{staff:true,source:'walk-in'});await flush();assert.equal(sentMessages().length,n0)});

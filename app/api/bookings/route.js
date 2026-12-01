@@ -4,16 +4,20 @@ import {currentCustomer} from '../../../lib/customer-auth.js';
 import {bookingName} from '../../../lib/rules.js';
 import {mockEnabled,reconcileExpiredCheckouts} from '../../../lib/checkout.js';
 import {MOCK_METHODS} from '../../../lib/payment-methods.js';
+import {inventory} from '../../../lib/inventory.js';
+import {createHash} from 'node:crypto';
 export const dynamic='force-dynamic';
 const err=(error,status)=>NextResponse.json({error},{status});
 export async function GET(req){
  if(new URL(req.url).searchParams.get('all')){const a=await need();if(a.error)return err(a.error,a.code);
   // The staff screens poll every few seconds. If nothing changed since their last fetch, answer 304 and skip building ~1 MB of JSON.
-  const v=dataVersion(),h={ETag:v,'Cache-Control':'private, no-cache'};if(req.headers.get('if-none-match')===v)return new NextResponse(null,{status:304,headers:h});
-  return NextResponse.json({bookings:listBookings(),money:ledgerTotals()},{headers:h})}
+  const facilities=inventory();
+  const v='W/"'+createHash('sha256').update(dataVersion()+JSON.stringify(facilities)).digest('hex')+'"';
+  const h={ETag:v,'Cache-Control':'private, no-cache'};if(req.headers.get('if-none-match')===v)return new NextResponse(null,{status:304,headers:h});
+  return NextResponse.json({bookings:listBookings(),money:ledgerTotals(),facilities},{headers:h})}
  after(reconcileExpiredCheckouts);
  const hosted=mockEnabled();
- return NextResponse.json({busy:busyList(),hosted,paymentMethods:hosted?MOCK_METHODS.map(method=>method.name):[]})}
+ return NextResponse.json({busy:busyList(),facilities:inventory().filter(row=>row.status==='available'),hosted,paymentMethods:hosted?MOCK_METHODS.map(method=>method.name):[]})}
 export async function POST(req){
  if(limit('book:'+ip(req),10,36e5))return err('Too many requests. Please try again later.',429);
  let b;try{b=await req.json()}catch{b=null}if(!b||typeof b!=='object')return err('Bad request',400);

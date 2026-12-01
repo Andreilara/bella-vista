@@ -9,18 +9,18 @@ import {LogoMark} from './Logo';
 const ROOMS = [
  {
   key: 'std', slug: 'standard-rooms', name: 'Standard Rooms', label: 'Standard',
-  description: 'Two guests, three at most. Quiet, elegant and tucked into the hillside. A third guest adds ₱1,000 per night.',
-  capacity: '2–3 guests', book: 'Book Standard Rooms',
+  description: 'Quiet rooms tucked into the hillside. A third guest adds ₱1,000 per night.',
+  capacity: '1–3 guests', book: 'Book Standard Rooms',
  },
  {
   key: 'fam', slug: 'family-rooms', name: 'Family Rooms', label: 'Family',
-  description: 'Room for four to five, with the full capacity included in one rate. Made for slow mornings together.',
-  capacity: '4–5 guests', book: 'Book Family Rooms',
+  description: 'One nightly rate for the whole room. Made for slow mornings together.',
+  capacity: '1–6 guests', book: 'Book Family Rooms',
  },
  {
   key: 'hall', slug: 'event-hall', name: 'The Event Hall', label: 'Event Hall',
   description: 'Up to 30 guests at the base rate, and as many as 40 with ₱500 for each guest beyond 30.',
-  capacity: '30–40 guests', book: 'Book the Event Hall',
+  capacity: '1–40 guests', book: 'Book the Event Hall',
  },
 ];
 

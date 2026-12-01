@@ -18,7 +18,7 @@ async function signupProof(email){
  assert.equal((await requestCustomerSignup(email)).ok,true);
  return new URL(sentMessages().at(-1).text.match(/https?:\/\/\S+/)[0]).searchParams.get('confirm');
 }
-const profile=(email,password)=>({firstName:'Demo',lastName:'Guest',email,address:'Test address',age:'23',gender:'prefer-not-to-say',password});
+const profile=(email,password)=>({firstName:'Demo',lastName:'Guest',email,address:'Test address',birthdate:'1990-01-01',sex:'female',password,confirmPassword:password});
 const guest={name:'Demo Guest',email,phone:'9123456789',type:'std',unit:'Room A',guests:2,
  in:addDays(today(),3),out:addDays(today(),4)};
 
@@ -30,14 +30,15 @@ test('claim one paid reservation, spend its points once, verify a deposit, and r
  assert.equal(addEntry(old.id,{kind:'payment',amount:1250,method:'Cash',confirm:true}).confirmed,true);
  await emailVerification(email,old.id);
  const token=sentMessages().at(-1).text.match(/verify=([\w-]+)/)[1];
- assert.match(finishVerification(token,'demo-password').error,/Create an account/);
- registerCustomer({...profile(email,'demo-password'),confirm:await signupProof(email)});
- const {user}=finishVerification(token,'demo-password');
+ assert.match(finishVerification(token,'Demo-password1!').error,/Create an account/);
+ registerCustomer({...profile(email,'Demo-password1!'),confirm:await signupProof(email)});
+ const {user}=finishVerification(token,'Demo-password1!');
  assert.equal(getBooking(old.id).userId,user.id);
  assert.equal(getBooking(unclaimed.id).userId,null);
  assert.ok(finishVerification(token,'demo-password').error);
- assert.equal(rewardBalance(user.id),0);
+ assert.equal(rewardBalance(user.id),12);
  assert.equal(changeStatus(old.id,'completed').ok,true);
+ assert.equal(rewardBalance(user.id),12);
  addEntry(old.id,{kind:'payment',amount:3750,method:'Cash'});
  assert.equal(rewardBalance(user.id),50);
  changeStatus(old.id,'completed');
@@ -57,6 +58,7 @@ test('claim one paid reservation, spend its points once, verify a deposit, and r
  assert.match(paid.payment_id,/^MOCK-[0-9A-F]{6}$/);
  assert.equal(confirmMockPayment(next.id,'card').checkout.payment_id,paid.payment_id);
   assert.equal(ledgerFor(next.id).length,1);
+  assert.equal(rewardBalance(user.id),17);
   assert.equal(lookup(next.id,email).balance,1700);
   assert.equal(lookup(next.id,email).discount,100);
   const count=sentMessages().filter(m=>m.subject.includes(next.id)).length;
@@ -65,7 +67,7 @@ test('claim one paid reservation, spend its points once, verify a deposit, and r
   db.prepare("UPDATE hosted_checkouts SET email_state='sending',email_started_at=0 WHERE booking_id=?").run(next.id);
   await Promise.all([sendCheckoutConfirmation(next.id,true),sendCheckoutConfirmation(next.id,true)]);
   assert.equal(sentMessages().filter(m=>m.subject.includes(next.id)).length,count+2);
-  assert.equal(changeStatus(next.id,'cancelled').ok,true);
+  assert.equal(changeStatus(next.id,'cancelled','maria',{reason:'Guest requested cancellation',role:'frontdesk'}).ok,true);
   assert.equal(addEntry(next.id,{kind:'refund',amount:1700,method:'Cash'}).ok,true);
   assert.equal(rewardBalance(user.id),50);
   assert.equal(addEntry(old.id,{kind:'refund',amount:1000,method:'Cash'}).ok,true);
@@ -78,7 +80,7 @@ test('claim one paid reservation, spend its points once, verify a deposit, and r
 
 test('password reset is single-use and signs out old sessions',async()=>{
  const account='reset@example.com';
- const {user}=registerCustomer({...profile(account,'old-demo-password'),confirm:await signupProof(account)});
+ const {user}=registerCustomer({...profile(account,'Old-demo-password1!'),confirm:await signupProof(account)});
  const {token:session}=customerSession(user);
  const before=sentMessages().length;
  await emailPasswordReset('missing@example.com');
@@ -88,33 +90,33 @@ test('password reset is single-use and signs out old sessions',async()=>{
  assert.match(message,/&next=reserve/);
  const reset=message.match(/reset=([\w-]+)/)[1];
  assert.ok(resetCustomerPassword(reset,'short').error);
- assert.equal(resetCustomerPassword(reset,'new-demo-password').ok,true);
+ assert.equal(resetCustomerPassword(reset,'New-demo-password1!').ok,true);
  assert.ok(resetCustomerPassword(reset,'another-password').error);
  assert.equal(customerForSession(session),null);
- assert.equal(authenticateCustomer(account,'old-demo-password'),null);
- assert.equal(authenticateCustomer(account,'new-demo-password').id,user.id);
+ assert.equal(authenticateCustomer(account,'Old-demo-password1!'),null);
+ assert.equal(authenticateCustomer(account,'New-demo-password1!').id,user.id);
 });
 
 test('verified registration links only the reservation that opted in',async()=>{
  const email='signup@example.com';
- const profile={firstName:'Ana Maria',lastName:'De la Cruz',email,address:'Test address',age:'23',gender:'prefer-not-to-say',password:'manual-demo-password'};
+ const profile={firstName:'Ana Maria',lastName:'De la Cruz',email,address:'Test address',birthdate:'1990-01-01',sex:'female',password:'Manual-demo-password1!',confirmPassword:'Manual-demo-password1!'};
  const optedIn=createReservation({...guest,email,unit:'Room C',createAccount:true});
  const other=createReservation({...guest,email,unit:'FR1',type:'fam',guests:4});
  assert.ok(optedIn.signupKey);
  assert.ok(registerCustomer({...profile,address:''}).error);
- assert.ok(registerCustomer({...profile,age:'17'}).error);
+ assert.ok(registerCustomer({...profile,birthdate:'2099-01-01'}).error);
  const confirm=await signupProof(email);
  assert.match(registerCustomer(profile).error,/Verify this email/);
  assert.match(registerCustomer({...profile,email:'other@example.com',confirm}).error,/Verify this email/);
- const {user}=registerCustomer({...profile,confirm,age:'18',bookingId:optedIn.id,signupKey:optedIn.signupKey});
+ const {user}=registerCustomer({...profile,confirm,bookingId:optedIn.id,signupKey:optedIn.signupKey});
  assert.ok(registerCustomer({...profile,confirm}).error);
  const conflicting=createReservation({...guest,email:email.toUpperCase(),unit:'Room B'},{hosted:true,requireAccountSignIn:true});
  assert.equal(conflicting.code,409);
  assert.match(conflicting.error,/Sign in/);
  assert.equal(getBooking(optedIn.id).userId,user.id);
  assert.equal(getBooking(other.id).userId,null);
- const saved=getDb().prepare('SELECT address,age,gender FROM customers WHERE id=?').get(user.id);
- assert.deepEqual({...saved},{address:'Test address',age:18,gender:'prefer-not-to-say'});
+ const saved=getDb().prepare('SELECT address,birthdate,sex FROM customers WHERE id=?').get(user.id);
+ assert.deepEqual({...saved},{address:'Test address',birthdate:'1990-01-01',sex:'female'});
  assert.equal(authenticateCustomer(email,profile.password).firstName,'Ana Maria');
  assert.equal(getDb().prepare('SELECT signup_key FROM bookings WHERE id=?').get(optedIn.id).signup_key,null);
  assert.ok(registerCustomer(profile).error);
@@ -122,7 +124,7 @@ test('verified registration links only the reservation that opted in',async()=>{
 
 test('existing customer sign-in links only a matching booking and consumes its key',async()=>{
  const email='returning@example.com';
- const {user}=registerCustomer({...profile(email,'returning-password'),confirm:await signupProof(email)});
+ const {user}=registerCustomer({...profile(email,'Returning-password1!'),confirm:await signupProof(email)});
  const booking=createReservation({...guest,email,in:addDays(today(),10),out:addDays(today(),11),createAccount:true});
  assert.equal(linkBookingAfterSignIn({...user,email:'different@example.com'},booking.id,booking.signupKey),false);
  assert.equal(linkBookingAfterSignIn(user,booking.id,booking.token),false);

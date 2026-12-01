@@ -13,7 +13,7 @@ test('the public availability feed carries only current and future stays, with t
  assert.deepEqual(Object.keys(feed[0]).sort(),['in','out','unit']);
  assert.equal(activeBookings().length,2)});
 test('cancelled bookings leave the feed immediately',()=>{
- const b=listBookings().find(x=>x.unit==='Room C');changeStatus(b.id,'cancelled');assert.deepEqual(busyList().map(x=>x.unit),['Room B'])});
+ const b=listBookings().find(x=>x.unit==='Room C');changeStatus(b.id,'cancelled','maria',{reason:'Guest requested cancellation',role:'frontdesk'});assert.deepEqual(busyList().map(x=>x.unit),['Room B'])});
 test('history can never block a new booking, and current stays still do',()=>{
  assert.ok(createReservation({...guest,type:'std',unit:'Room A',in:d(1),out:d(2),guests:2}).id);                       // Room A has old history only
  assert.match(createReservation({...guest,type:'std',unit:'Room B',in:d(-1),out:d(2),guests:2}).error,/past|Check-in/i)});   // past dates are still refused

@@ -6,6 +6,7 @@ import {validEmail} from '../../../lib/rules.js';
 import limit from '../../../lib/limit.js';
 import {ip} from '../../../lib/ip.js';
 import {mailConfigured} from '../../../lib/mail.js';
+import {linkBookingAfterSignIn} from '../../../lib/customers.js';
 
 const error = (message,status=400) => NextResponse.json({error:message},{status});
 export async function GET() {
@@ -32,6 +33,7 @@ export async function POST(req) {
   return NextResponse.json({ok:true});
  }
  if(data.action==='reset'){
+  if(password!==data.confirmPassword)return error('Passwords do not match.');
   const result=resetCustomerPassword(String(data.reset||''),password);
   if(result.error)return error(result.error);
   return NextResponse.json({ok:true});
@@ -43,7 +45,7 @@ export async function POST(req) {
   const result=await requestCustomerSignup(email,data.bookingId);
   return result.ok?NextResponse.json({ok:true}):error('Could not send a verification email. Try again later.',502);
  }
- let user;
+ let user,bookingLinked=false;
  if(data.action==='signup'){
   const result=registerCustomer(data);
   if(result.error)return error(result.error);
@@ -55,10 +57,11 @@ export async function POST(req) {
  } else if(!data.action||data.action==='login'){
   user = authenticateCustomer(email,password);
   if (!user) return error('Incorrect email or password.',401);
+  bookingLinked=linkBookingAfterSignIn(user,data.bookingId,data.signupKey);
  } else return error('Invalid request.');
  deleteCustomerSession((await cookies()).get(CUSTOMER_COOKIE)?.value);
  const session = customerSession(user);
- const response = NextResponse.json({customer:user});
+ const response = NextResponse.json({customer:user,bookingLinked});
  response.cookies.set(CUSTOMER_COOKIE,session.token,{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:session.maxAge});
  return response;
 }

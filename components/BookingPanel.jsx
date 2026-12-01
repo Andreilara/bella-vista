@@ -1,4 +1,5 @@
 'use client';
+import CancellationDialog from './CancellationDialog';
 import LoadingSkeleton from './LoadingSkeleton';
 import {useCallback,useEffect,useState} from 'react';
 import {useStaffDraft} from './StaffContext';
@@ -37,7 +38,7 @@ export default function BookingPanel({id,onChange,onClose}){
   }catch{setMsg('Could not verify the update. Refresh the booking before trying again.');return false}
   finally{setBusy(false)}
  };
- const status=async s=>{if(s==='cancelled'&&!confirm('Cancel this booking'+(d.rows.length>1?' and every unit in its package':'')+'?'))return;
+ const status=async s=>{if(s==='cancelled'){setMsg('');setMode('cancel');return}
   if(s==='completed'&&t.balance>0&&!confirm(`A balance of ${fmt(t.balance)} is unpaid. Mark as completed anyway?`))return;await run('/api/bookings/'+id,{status:s},'PATCH')};
  const start=m=>{if(busy)return;setMsg('');setMode(m);
   const initial={
@@ -65,7 +66,11 @@ export default function BookingPanel({id,onChange,onClose}){
    {p.status==='confirmed'&&checkoutReached(p.out)&&<Btn on={()=>status('completed')} cls="border-sky-700 text-sky-800 hover:bg-sky-700 hover:text-white">Mark completed</Btn>}
    {!['cancelled','expired'].includes(st)&&<Btn on={()=>start('pay')}>Record payment</Btn>}{['confirmed','completed'].includes(p.status)&&<Btn on={()=>start('charge')}>Add fine / charge</Btn>}{t.paid>0&&<Btn on={()=>start('refund')}>Record refund</Btn>}
    {open&&st!=='expired'&&<Btn on={()=>start('move')}>Reschedule</Btn>}{open&&<Btn on={()=>status('cancelled')} cls="border-red-700 text-red-800 hover:bg-red-700 hover:text-white">Cancel booking</Btn>}</div>
-  {mode&&<form onSubmit={send} className="mt-5 grid gap-4 border border-ink/20 p-5 sm:grid-cols-2">
+  {p.cancellationReason&&<p className="mt-3 text-sm"><strong>Cancellation reason:</strong> {p.cancellationReason}{p.cancellationDetails&&<> · {p.cancellationDetails}</>}<br/>Cancelled by {p.cancelledByRole}{p.cancelledBy&&<> (ID {p.cancelledBy})</>} on {new Date(p.cancelledAt).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}.</p>}
+  {mode==='cancel'&&<CancellationDialog staff busy={busy} error={msg} onClose={()=>{setMsg('');setMode(null)}}
+   policy="Cancellation releases every unit in the booking. Payments are refundable when cancelled at least three days before check-in."
+   onConfirm={async fields=>{if(await run('/api/bookings/'+id,{status:'cancelled',...fields},'PATCH'))setMode(null)}}/>}
+  {mode&&mode!=='cancel'&&<form onSubmit={send} className="mt-5 grid gap-4 border border-ink/20 p-5 sm:grid-cols-2">
    <p className="font-medium sm:col-span-2">{{pay:'Record a payment',charge:'Add a fine or charge',refund:'Record a refund',move:'Reschedule this booking'}[mode]}</p>
    {mode==='move'?<><Field label="Check-in"><input type="date" required value={f.in} onChange={e=>set('in',e.target.value)} className={fld}/></Field><Field label="Check-out"><input type="date" required value={f.out} min={f.in} onChange={e=>set('out',e.target.value)} className={fld}/></Field>
      {single&&<Field label="Unit"><select value={f.unit} onChange={e=>set('unit',e.target.value)} className={fld+' bg-surface'}>{TYPES[p.type].units.map(u=><option key={u}>{u}</option>)}</select></Field>}

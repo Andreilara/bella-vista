@@ -15,7 +15,7 @@ const snapshot=()=>Object.fromEntries(TABLES.map(t=>[t,getDb().prepare(`SELECT *
 const att=()=>getDb().prepare('PRAGMA database_list').all().map(r=>r.name).filter(n=>n!=='temp');
 
 test('a real WAL database file round-trips operational tables, passes integrity checks, and leaves nothing attached',()=>{
- getDb();createStaff({username:'boss',name:'Boss',role:'admin',password:'long-password-1'},'system');createStaff({username:'desk',name:'Desk',role:'frontdesk',password:'desk-password-1'},'boss');
+ getDb();createStaff({username:'boss',name:'Boss',role:'admin',password:'long-password-1'},'system');createStaff({username:'desk',name:'Desk',role:'frontdesk',password:'Desk-password-1!'},'boss');
  for(const [id,unit] of [['BV-REAL0001','A'],['BV-REAL0002','B']])tx(d=>insertBooking(d,{id,group:id,token:'t'+id,type:'std',unit,in:'2027-02-01',out:'2027-02-03',guests:2,name:'Ñandú “Quote” O\'Brien',email:'g@example.com',phone:'+63',total:4000,down:1200,at:Date.now(),event:'wedding',notes:'late arrival'}));
  tx(d=>{insertEntry(d,{group:'BV-REAL0001',kind:'payment',amount:1200,method:'GCash',ref:'R1',note:'down',by:'desk'});insertEntry(d,{group:'BV-REAL0001',kind:'charge',amount:300,by:'desk'})});
  insertReview({booking:'BV-REAL0001',name:'Ñandú',rating:5,text:'Lovely stay',status:'approved'});

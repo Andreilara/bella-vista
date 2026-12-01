@@ -34,7 +34,7 @@ test('status change applies to the whole package and is audited',()=>{
  assert.ok(listAudit({q:'confirmed'}).some(a=>a.action==='booking.status'&&a.ref===g));
  assert.equal(changeStatus('BV-NOPE','confirmed').code,404);assert.equal(changeStatus(g,'weird').code,400)});
 test('cancelled bookings cannot be reopened using the status endpoint',()=>{
- const a=book({unit:'Room C',in:d(50),out:d(52),guests:2});assert.ok(changeStatus(a.id,'cancelled').ok);
+ const a=book({unit:'Room C',in:d(50),out:d(52),guests:2});assert.ok(changeStatus(a.id,'cancelled','maria',{reason:'Guest requested cancellation',role:'frontdesk'}).ok);
  const b=book({unit:'Room C',in:d(50),out:d(52),guests:2});assert.ok(b.id);
  assert.equal(changeStatus(a.id,'pending').code,400)});
 test('guest lookup needs the right reference + email (case-insensitive) and returns cancellation info',()=>{
@@ -61,8 +61,8 @@ test('reviews: only completed stays, once, moderated before they show',()=>{
  assert.ok(submitReview({id:r.id,email:guest.email,rating:9,text:'Wonderful stay here'}).error);
  assert.ok(submitReview({id:r.id,email:guest.email,rating:5,text:'short'}).error);
  assert.ok(submitReview({id:r.id,email:guest.email,rating:5,text:'Wonderful stay here'}).ok);
- assert.match(submitReview({id:r.id,email:guest.email,rating:5,text:'Wonderful stay again'}).error,/already/);
- assert.equal(approvedReviews().length,0);const rv=allReviews()[0];assert.equal(rv.name,'Maria S.');
+ assert.match(submitReview({id:r.id,email:guest.email,rating:5,text:'Wonderful stay again'}).error,/owns this reservation/);
+ assert.equal(approvedReviews().length,0);const rv=allReviews()[0];assert.equal(rv.name,'Anonymous');
  updateReview(rv.id,'approved');assert.equal(approvedReviews().length,1);assert.equal(lookup(r.id,guest.email).review.status,'approved')});
 test('every action left an audit trail',()=>{const acts=new Set(listAudit({limit:500}).map(a=>a.action));
  for(const a of ['booking.created','booking.status','review.submitted'])assert.ok(acts.has(a),a)});
@@ -86,10 +86,10 @@ test('QR matrix has finder patterns and a valid size',()=>{
 test('the database enforces its own constraints',()=>{
  assert.throws(()=>getDb().prepare("INSERT INTO bookings(id,group_id,token,type,unit,check_in,check_out,guests,name,email,phone,total,down,created_at,updated_at) VALUES('x','x','t','std','Room A','2026-05-02','2026-05-01',2,'n','e','p',1,1,0,0)").run())});
 
-test('capacity minimums follow the spec: Standard 2-3, Family 4-5, hall up to 40',()=>{
- assert.match(book({unit:'Room C',in:d(80),out:d(81),guests:1}).error,/2 to 3/);
- assert.match(book({type:'fam',unit:'FR2',in:d(80),out:d(81),guests:3}).error,/4 to 5/);
- assert.ok(book({type:'fam',unit:'FR2',in:d(80),out:d(81),guests:4}).id);
+test('capacity follows the spec: Standard 1-3, Family 1-6, hall up to 40',()=>{
+ assert.ok(book({unit:'Room C',in:d(80),out:d(81),guests:1}).id);
+ assert.match(book({type:'fam',unit:'FR2',in:d(80),out:d(81),guests:7}).error,/1 to 6/);
+ assert.ok(book({type:'fam',unit:'FR2',in:d(80),out:d(81),guests:6}).id);
  assert.ok(createReservation({...guest,type:'hall',unit:'Event Hall',in:d(80),out:d(81),guests:10}).id);
  assert.ok(createReservation({...guest,type:'hall',unit:'Event Hall',in:d(82),out:d(83),guests:41}).error)});
 

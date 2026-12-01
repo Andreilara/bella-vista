@@ -21,7 +21,7 @@ test('hosted driver path retains rollback ZIPs and shares rate limit state',()=>
    setup.exec('ALTER TABLE audit_log RENAME COLUMN action TO action_temp');
    setup.exec('ALTER TABLE audit_log RENAME COLUMN action_temp TO ACTION');
   }finally{setup.close()}
-  assert.ok(createStaff({username:'audit',name:'Audit',role:'admin',password:'test-password-123'},'test').ok);
+  assert.ok(createStaff({username:'audit',name:'Audit',role:'admin',password:'Test-password-123!'},'test').ok);
   assert.equal(limit('test',2,10000),false);
   assert.equal(limit('test',2,10000),false);
   assert.equal(limit('test',2,10000),true);

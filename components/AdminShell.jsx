@@ -6,7 +6,7 @@ import {useEffect,useState} from 'react';import Link from 'next/link';import {us
 const flag=on=>{try{on?sessionStorage.setItem(STAFF_FLAG,'1'):sessionStorage.removeItem(STAFF_FLAG)}catch{}};   // tells the guest side that a staff member is signed in
 const GROUPS=[
  {label:'Operations',links:[['/admin','Dashboard','dashboard'],['/admin/timeline','Timeline','timeline'],['/admin/new','New booking','booking']]},
- {label:'Administration',adminOnly:true,links:[['/admin/reports','Reports','reports'],['/admin/reviews','Reviews','reviews'],['/admin/staff','Staff','staff'],['/admin/customers','Customers','account'],['/admin/audit','Audit log','audit'],['/admin/settings','Settings','settings']]},
+ {label:'Administration',adminOnly:true,links:[['/admin/facilities','Rooms & halls','settings'],['/admin/reports','Reports','reports'],['/admin/reviews','Reviews','reviews'],['/admin/staff','Staff','staff'],['/admin/customers','Customers','account'],['/admin/audit','Audit log','audit'],['/admin/settings','Settings','settings']]},
  {label:'Account',links:[['/admin/account','My account','account']]},
 ];
 const ICONS={
@@ -36,7 +36,7 @@ export default function AdminShell({children}){
  useEffect(()=>{if(!me)return;let live=true;const load=()=>fetch('/api/admin',{cache:'no-store'}).then(async r=>{if(!live)return;if(r.status===401){dispatchEvent(new Event('bv:unauth'));return}if(!r.ok)return;const j=await r.json();setResets(j.resets||0);setCounts({bookings:j.counts?.bookings||0,reviews:j.counts?.reviews||0})}).catch(()=>{});
   load();const t=setInterval(load,30000),v=()=>{if(document.visibilityState==='visible')load()};addEventListener('bv:refresh',load);document.addEventListener('visibilitychange',v);return()=>{live=false;clearInterval(t);removeEventListener('bv:refresh',load);document.removeEventListener('visibilitychange',v)}},[me,path]);
  useEffect(()=>setMenuOpen(false),[path,me]);
- useEffect(()=>{if(me===null)router.replace('/sign-in')},[me,router]);
+ useEffect(()=>{if(me===null)router.replace('/admin/login')},[me,router]);
  const [sessionError,setSessionError]=useState('');
  const out=async()=>{
   setSessionError('');

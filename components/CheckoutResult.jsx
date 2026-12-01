@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import Logo from './Logo';
 import PayInfo from './PayInfo';
+import ActionDialog from './ActionDialog';
 import {signupDraft} from '../lib/signup-draft.js';
 import {MOCK_METHODS} from '../lib/payment-methods.js';
 import {mockPaymentData} from '../lib/mock-payment-data.js';
@@ -24,6 +25,7 @@ function MethodLogos({method}){
 export default function CheckoutResult({booking,mock,enabled,customer,claimable}){
  const [result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [method,setMethod]=useState(null),[fields,setFields]=useState([]),[accountDraft,setAccountDraft]=useState(false);
+ const [abandon,setAbandon]=useState(false);
  useEffect(()=>setAccountDraft(!!signupDraft(booking.id)),[booking.id]);
 
  async function check(options={}){
@@ -100,7 +102,17 @@ export default function CheckoutResult({booking,mock,enabled,customer,claimable}
       </div>
      </div>
     )}
-    {mock&&!closed&&!confirmed&&<button type="button" className="lnk mt-3 min-h-11 text-sm" disabled={busy} onClick={()=>check({abandon:true})}>Abandon checkout</button>}
+    {mock&&!closed&&!confirmed&&<>
+     <button type="button" className="lnk mt-3 min-h-11 text-sm" disabled={busy} onClick={()=>{setError('');setAbandon(true)}}>Abandon checkout</button>
+     {abandon&&<ActionDialog title="Abandon checkout?" busy={busy} onClose={()=>setAbandon(false)}>
+      <p className="mt-2 text-sm text-ash">This releases the dates held for your unpaid reservation.</p>
+      {error&&<p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
+      <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-line pt-4">
+       <button autoFocus type="button" className="pill" disabled={busy} onClick={()=>setAbandon(false)}>Keep checkout</button>
+       <button type="button" className="btn !bg-red-800" disabled={busy} onClick={()=>check({abandon:true})}>{busy?'Closing…':'Abandon checkout'}</button>
+      </div>
+     </ActionDialog>}
+    </>}
     {booking.hosted&&!mock&&!closed&&!confirmed&&<p>Contact Bella Vista to check this earlier checkout.</p>}
     {closed&&<Link className="btn" href="/?reserve=1#reserve">Start a new reservation</Link>}
     {confirmed&&<div className="flex flex-wrap gap-3">

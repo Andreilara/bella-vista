@@ -38,7 +38,7 @@ test('restore brings back operational data and leaves existing gallery data alon
  const {buffer}=createBackup(),before=listBookings(),photoFiles=files(),staffBefore=listStaff().map(s=>s.username);
  // change everything after the backup was taken
  book('BV-BBBB0002','B','Later Guest');deletePhoto(managedPhotos()[0].id);addPhoto({buffer:JPG(9),cat:'Dining',title:'Newer'});
- saveContact({phone:'0999',email:'',address:'Elsewhere',payments:[]});createStaff({username:'newbie',name:'New',role:'frontdesk',password:'another-pass-1'},'boss');
+ saveContact({phone:'0999',email:'',address:'Elsewhere',payments:[]});createStaff({username:'newbie',name:'New',role:'frontdesk',password:'Another-pass-1!'},'boss');
  assert.notDeepEqual(files(),photoFiles);
  const currentFiles=files(),currentPhotos=managedPhotos();
  const token=login('boss','long-password-1').token;assert.ok(findSession(token));

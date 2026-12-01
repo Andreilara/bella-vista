@@ -2,7 +2,7 @@ import {NextResponse} from 'next/server';
 import {currentCustomer} from '../../../../lib/customer-auth.js';
 import {bookingsForUser,getBooking,getDb,getGroup} from '../../../../lib/db.js';
 import {cancelByGuest,reschedule,submitReview,summarize} from '../../../../lib/bookings.js';
-import {mockEnabled,reconcileCheckout,reconcileExpiredCheckouts} from '../../../../lib/checkout.js';
+import {mockEnabled,reconcileExpiredCheckouts} from '../../../../lib/checkout.js';
 import {rewardBalance,REWARDS} from '../../../../lib/loyalty.js';
 
 export async function GET() {
@@ -24,19 +24,13 @@ export async function POST(req) {
  if (body.action==='cancel') {
   const summary=summarize(getGroup(booking.group));
   if(!summary.canCancel)return NextResponse.json({error:'This reservation can no longer be cancelled online.'},{status:400});
-  try {
-   const checkout=await reconcileCheckout(booking.group,true);
-   if(checkout&&['open','creating'].includes(checkout.state))throw Error();
-  }
-  catch {return NextResponse.json({error:'Payment is still being checked. Please try again.'},{status:503});}
-  const updated = getBooking(booking.group);
-  result = updated.status==='cancelled' ? {ok:true} : cancelByGuest(booking.group,booking.email);
+  result=cancelByGuest(booking.group,booking.email,body,user.id);
  } else if (body.action==='reschedule') {
   if(!summarize(getGroup(booking.group)).canCancel)return NextResponse.json({error:'This reservation can no longer be rescheduled online.'},{status:400});
   if (typeof body.in!=='string' || typeof body.out!=='string') return NextResponse.json({error:'Choose new reservation dates.'},{status:400});
   result = reschedule(booking.group,{in:body.in,out:body.out},'customer');
  } else if (body.action==='review') {
-  result=submitReview({id:booking.group,email:booking.email,rating:body.rating,text:body.text});
+  result=submitReview({id:booking.group,email:booking.email,rating:body.rating,text:body.text,isAnonymous:body.isAnonymous},{ownerId:user.id});
  } else return NextResponse.json({error:'Choose a reservation action.'},{status:400});
  return NextResponse.json(result,{status:result.error ? result.code||400 : 200});
 }

@@ -28,19 +28,19 @@ test('payment, refund and charge validation',()=>{
  assert.match(addEntry(b.id,{kind:'refund',amount:5000,method:'Cash'},'m').error,/Only/);
  assert.ok(addEntry(b.id,{kind:'refund',amount:500,method:'Cash',note:'overpaid'},'m').ok);assert.equal(detail(b.id).totals.paid,2500)});
 test('cancelling records whether it was refundable, and shows what was paid',()=>{
- const far=book({unit:'Room A',in:d(40),out:d(41)});pay(far.id,3500,{confirm:true});changeStatus(far.id,'cancelled','maria');
+ const far=book({unit:'Room A',in:d(40),out:d(41)});pay(far.id,3500,{confirm:true});changeStatus(far.id,'cancelled','maria',{reason:'Guest requested cancellation',role:'frontdesk'});
  let x=detail(far.id);assert.deepEqual(x.refund,{amount:3500,refundable:true});
- const near=book({unit:'Room A',in:d(2),out:d(3)});pay(near.id,3500,{confirm:true});changeStatus(near.id,'cancelled','maria');
+ const near=book({unit:'Room A',in:d(2),out:d(3)});pay(near.id,3500,{confirm:true});changeStatus(near.id,'cancelled','maria',{reason:'Guest requested cancellation',role:'frontdesk'});
  assert.deepEqual(detail(near.id).refund,{amount:3500,refundable:false});
  assert.ok(addEntry(far.id,{kind:'refund',amount:3500,method:'GCash'},'maria').ok);assert.equal(detail(far.id).refund,null);
  assert.match(pay(far.id,10).error,/cancelled/)});
 test('guest self-cancellation: refundable flag, once only, never after the stay started',()=>{
  const b=book({unit:'Room C',in:d(15),out:d(16)});pay(b.id,3500,{confirm:true});
  assert.equal(cancelByGuest(b.id,'wrong@x.com').code,404);
- const r=cancelByGuest(b.id.toLowerCase(),'ANA@x.com');assert.equal(r.summary.status,'cancelled');assert.deepEqual(r.summary.refund,{amount:3500,refundable:true});
+ const r=cancelByGuest(b.id.toLowerCase(),'ANA@x.com',{reason:'Change of plans'});assert.equal(r.summary.status,'cancelled');assert.deepEqual(r.summary.refund,{amount:3500,refundable:true});
  assert.match(cancelByGuest(b.id,guest.email).error,/no longer/);
  assert.ok(listAudit({q:'guest_cancelled'}).length>=1);
- const near=book({unit:'Room C',in:d(1),out:d(2)});assert.equal(cancelByGuest(near.id,guest.email).summary.refund,null);   // unpaid pending
+ const near=book({unit:'Room C',in:d(1),out:d(2)});assert.equal(cancelByGuest(near.id,guest.email,{reason:'Change of plans'}).summary.refund,null);   // unpaid pending
  assert.equal(lookup(near.id,guest.email).status,'cancelled')});
 test('reschedule: new dates re-priced, conflicts refused, packages move together',()=>{
  const b=book({unit:'Room A',in:d(50),out:d(52)}),other=book({unit:'Room A',in:d(60),out:d(62)});
@@ -50,7 +50,7 @@ test('reschedule: new dates re-priced, conflicts refused, packages move together
  assert.ok(reschedule(b.id,{in:d(-3),out:d(-1)}).error);assert.ok(reschedule(b.id,{in:d(5),out:d(4)}).error);
  const h=createReservation({...guest,type:'hall',unit:'Event Hall',in:d(70),out:d(71),guests:30,rooms:[{type:'fam',unit:'FR2',guests:4}]});
  assert.ok(reschedule(h.id,{in:d(72),out:d(73)}).ok);assert.ok(listBookings().filter(x=>x.group===h.id).every(x=>x.in===d(72)&&x.out===d(73)));
- changeStatus(other.id,'cancelled');assert.match(reschedule(other.id,{in:d(80),out:d(81)}).error,/pending or confirmed/)});
+ changeStatus(other.id,'cancelled','maria',{reason:'Guest requested cancellation',role:'frontdesk'});assert.match(reschedule(other.id,{in:d(80),out:d(81)}).error,/pending or confirmed/)});
 test('walk-in bookings: no email needed, optional payment confirms, a bad payment rolls everything back',()=>{
  const w=walkIn({name:'Walk In',email:'',phone:'09170000000',type:'std',unit:'Room C',in:t,out:d(1),guests:2,source:'walk-in',payment:{amount:3500,method:'Cash'}},'maria');
  assert.equal(w.status,'confirmed');assert.equal(listBookings().find(x=>x.id===w.id).source,'walk-in');

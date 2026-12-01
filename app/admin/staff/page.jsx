@@ -6,7 +6,10 @@ import {api} from '../../../lib/adminClient.js';
 import {fmtStamp} from '../../../lib/format.js';
 import {useStaff} from '../../../components/StaffContext';
 
-const EMPTY={name:'',username:'',role:'frontdesk',password:''};
+import PasswordChecklist from '../../../components/PasswordChecklist';
+import {MIN_PASSWORD_LENGTH,strongPassword,PASSWORD_HINT} from '../../../lib/password-rules.js';
+
+const EMPTY={name:'',username:'',role:'frontdesk',password:'',confirmPassword:''};
 
 export default function StaffPage(){
  const me=useStaff(),dialog=useRef(null);
@@ -110,7 +113,9 @@ export default function StaffPage(){
   {editor&&<dialog ref={dialog} className="staff-directory-dialog" aria-labelledby="staff-editor-title" onClose={()=>setEditor(null)} onCancel={e=>{if(busy)e.preventDefault()}}>
    <form onSubmit={e=>{
     e.preventDefault();
-    if(editor.person)save('/api/staff/'+editor.person.id,'PATCH',{password:form.password},'Password reset.',true);
+    if(!strongPassword(form.password)){setFormError(PASSWORD_HINT);return}
+    if(form.password!==form.confirmPassword){setFormError('Passwords do not match.');return}
+    if(editor.person)save('/api/staff/'+editor.person.id,'PATCH',{password:form.password,confirmPassword:form.confirmPassword},'Password reset.',true);
     else save('/api/staff','POST',form,'Staff account created.',true);
    }}>
     <h2 id="staff-editor-title" className="font-display h-md">{editor.person?'Reset password':'Add staff member'}</h2>
@@ -121,8 +126,9 @@ export default function StaffPage(){
       <label className="field-stack">Username<input name="username" required autoCapitalize="none" className="fld" value={form.username} onChange={updateForm}/></label>
       <label className="field-stack">Role<select name="role" className="fld" value={form.role} onChange={updateForm}><option value="frontdesk">Front desk</option><option value="admin">Administrator</option></select></label>
      </>}
-     <label className="field-stack">{editor.person?'New password':'Starting password'}<input autoFocus={Boolean(editor.person)} name="password" required minLength={8} type="password" autoComplete="new-password" className="fld" aria-describedby="staff-password-help" value={form.password} onChange={updateForm}/></label>
-     <p id="staff-password-help" className="text-sm text-ash">At least 8 characters.</p>
+     <label className="field-stack">{editor.person?'New password':'Starting password'}<input autoFocus={Boolean(editor.person)} name="password" required minLength={MIN_PASSWORD_LENGTH} maxLength={128} type="password" autoComplete="new-password" className="fld" aria-describedby="staff-password-help" value={form.password} onChange={updateForm}/></label>
+     <PasswordChecklist id="staff-password-help" password={form.password}/>
+     <label className="field-stack">Confirm password<input name="confirmPassword" required minLength={MIN_PASSWORD_LENGTH} maxLength={128} type="password" autoComplete="new-password" className="fld" value={form.confirmPassword} onChange={updateForm}/></label>
     </fieldset>
     {formError&&<p role="alert" className="mt-3 text-sm text-red-700">{formError}</p>}
     <div className="staff-directory-actions mt-5">

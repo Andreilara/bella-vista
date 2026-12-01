@@ -1,15 +1,19 @@
 'use client';
 import {useEffect,useState} from 'react';import Link from 'next/link';
-import {TYPES,EVENTS,fmt,quote,today,addDays,isFree,validate} from '../../../lib/rules.js';import {api} from '../../../lib/adminClient.js';
+import {TYPES,EVENTS,fmt,quote,today,addDays,isFree,validate,facilitiesFor} from '../../../lib/rules.js';import {api} from '../../../lib/adminClient.js';
 import {useStaffDraft} from '../../../components/StaffContext';
 const DEF={std:2,fam:4,hall:30},fld='w-full fld text-sm',Field=({label,children,className=''})=><label className={'field-stack '+className}>{label}{children}</label>;
 export default function NewBooking(){
  const t=today(),[f,setF,clearDraft]=useStaffDraft('new-booking',{source:'walk-in',type:'std',unit:'',in:t,out:addDays(t,1),guests:2,name:'',phone:'',email:'',event:'',notes:'',pay:true,amount:'',method:'Cash',ref:''}),[busy,setBusy]=useState([]),[err,setErr]=useState(''),[done,setDone]=useState(null),[saving,setSaving]=useState(false);
- useEffect(()=>{fetch('/api/bookings').then(r=>r.json()).then(j=>setBusy(j.busy||[])).catch(()=>{})},[done]);
- const T=TYPES[f.type],set=(k,v)=>setF(x=>({...x,[k]:v})),free=f.in&&f.out&&f.in<f.out?T.units.filter(u=>isFree(u,f.in,f.out,busy)):[],unit=free.includes(f.unit)?f.unit:free[0]||'';
- const problem=!f.in||!f.out?'Enter both stay dates.':f.in>=f.out?'Check-out must be after check-in.':!unit?'No unit of this type is free for those dates.':validate({type:f.type,unit,in:f.in,out:f.out,guests:f.guests},busy),q=!problem?quote(f.type,+f.guests,f.in,f.out):null,amount=f.amount===''?(q?q.down:0):Number(f.amount);
+ const [facilities,setFacilities]=useState(null);
+ useEffect(()=>{fetch('/api/bookings').then(r=>r.json()).then(j=>{setBusy(j.busy||[]);setFacilities(j.facilities??null)}).catch(()=>{})},[done]);
+ const set=(k,v)=>setF(x=>({...x,[k]:v}));
+ const free=f.in&&f.out&&f.in<f.out?facilitiesFor(f.type,facilities).filter(row=>isFree(row.unit,f.in,f.out,busy)):[];
+ const selected=free.find(row=>row.unit===f.unit)??free[0],unit=selected?.unit??'';
+ const T={...TYPES[f.type],max:selected?.capacity??TYPES[f.type].max};
+ const problem=!f.in||!f.out?'Enter both stay dates.':f.in>=f.out?'Check-out must be after check-in.':!unit?'No unit of this type is free for those dates.':validate({type:f.type,unit,in:f.in,out:f.out,guests:f.guests},busy,facilities),q=!problem?quote(f.type,+f.guests,f.in,f.out,selected?.rate):null,amount=f.amount===''?(q?q.down:0):Number(f.amount);
  const submit=async e=>{e.preventDefault();if(saving||problem)return;setErr('');setSaving(true);
-  try{const r=await api('/api/walkin',{method:'POST',body:JSON.stringify({source:f.source,type:f.type,unit,in:f.in,out:f.out,guests:+f.guests,name:f.name,phone:f.phone,email:f.email,event:f.type==='hall'?f.event:'',notes:f.notes,payment:f.pay&&amount>0?{amount,method:f.method,ref:f.ref}:undefined})}),j=await r.json();
+  try{const r=await api('/api/walkin',{method:'POST',body:JSON.stringify({source:f.source,type:f.type,unit,in:f.in,out:f.out,guests:+f.guests,firstName:f.firstName,lastName:f.lastName,phone:f.phone,email:f.email,event:f.type==='hall'?f.event:'',notes:f.notes,payment:f.pay&&amount>0?{amount,method:f.method,ref:f.ref}:undefined})}),j=await r.json();
   if(r.ok){clearDraft();setDone(j)}else setErr(j.error||'Could not save the booking.')}
   catch{setErr('Could not reach Bella Vista. Try again.')}
   finally{setSaving(false)}};
@@ -24,11 +28,12 @@ export default function NewBooking(){
    <Field label="Check-in"><input type="date" required value={f.in} min={t} aria-describedby={problem?"staff-stay-problem":undefined} onChange={e=>setF(x=>({...x,in:e.target.value,out:e.target.value&&x.out&&e.target.value>=x.out?addDays(e.target.value,1):x.out}))} className={fld}/></Field>
    <Field label="Check-out"><input type="date" required value={f.out} min={f.in?addDays(f.in,1):undefined} aria-describedby={problem?"staff-stay-problem":undefined} onChange={e=>setF(x=>({...x,out:e.target.value}))} className={fld}/></Field>
    {problem&&<p id="staff-stay-problem" role="status" className="text-sm text-amber-800 sm:col-span-2">{problem}</p>}
-   <Field label={`Unit (${free.length} free)`}><select value={unit} onChange={e=>set('unit',e.target.value)} className={fld+' bg-surface'}>{free.length?free.map(u=><option key={u}>{u}</option>):<option value="">None free</option>}</select></Field>
+   <Field label={`Unit (${free.length} free)`}><select value={unit} onChange={e=>set('unit',e.target.value)} className={fld+' bg-surface'}>{free.length?free.map(row=><option key={row.unit} value={row.unit}>{row.name} · {fmt(row.rate)}/night</option>):<option value="">None free</option>}</select></Field>
    <Field label={`Guests (${T.min>1?`${T.min} to ${T.max}`:`up to ${T.max}`})`}><input type="number" required min={T.min} max={T.max} value={f.guests} onChange={e=>setF(x=>({...x,guests:e.target.value}))} className={fld}/></Field>
    {f.type==='hall'&&<Field label="Occasion" className="sm:col-span-2"><select value={f.event} onChange={e=>set('event',e.target.value)} className={fld+' bg-surface'}><option value="">Not specified</option>{EVENTS.map(e=><option key={e}>{e}</option>)}</select></Field>}
    </fieldset><fieldset className="staff-panel staff-form-group"><legend className="sr-only">Guest</legend><h2 className="font-display h-sm sm:col-span-2">Guest</h2>
-   <Field label="Guest name"><input required value={f.name} onChange={e=>set('name',e.target.value)} autoComplete="off" className={fld}/></Field>
+   <Field label="First name"><input required maxLength={79} value={f.firstName??''} onChange={e=>set('firstName',e.target.value)} autoComplete="off" className={fld}/></Field>
+   <Field label="Last name"><input required maxLength={79} value={f.lastName??''} onChange={e=>set('lastName',e.target.value)} autoComplete="off" className={fld}/></Field>
    <Field label="Mobile number"><input required type="tel" value={f.phone} onChange={e=>set('phone',e.target.value)} className={fld}/></Field>
    <Field label="Email (optional)" className="sm:col-span-2"><input type="email" value={f.email} onChange={e=>set('email',e.target.value)} className={fld}/></Field>
    <Field label="Notes (optional)" className="sm:col-span-2"><input value={f.notes} maxLength={500} onChange={e=>set('notes',e.target.value)} className={fld}/></Field>

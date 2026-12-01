@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {m,AnimatePresence,useReducedMotion} from 'framer-motion';import RangeCalendar from './RangeCalendar';import EventPlanner from './EventPlanner';import Link from 'next/link';import PayInfo from './PayInfo';import {PhoneField,EmailField} from './ContactFields';
-import {TYPES,quote,validate,capacityProblem,dateProblem,bookingName,validGuest,validEmail,isFree,today,addDays,fmt} from '../lib/rules.js';
+import {TYPES,quote,validate,capacityProblem,dateProblem,bookingName,validGuest,validEmail,isFree,today,addDays,fmt,facilitiesFor} from '../lib/rules.js';
 import {fmtDate,fmtStamp} from '../lib/format.js';import {useContact} from './ContactContext';
 import BackLink from './BackLink';
 import RequiredMark from './RequiredMark';
@@ -51,13 +51,14 @@ export default function Booking({pick,onTerms}){
   location.assign('/sign-in?next=reserve');
  };
  const [availability,setAvailability]=useState('loading'),[hosted,setHosted]=useState(false);
+ const [facilities,setFacilities]=useState(null);
  const set=(k,v)=>setF(s=>({...s,[k]:v})),[tried,setTried]=useState(false);
  const load=async()=>{
   try{
    const response=await fetch('/api/bookings',{cache:'no-store'});
    if(!response.ok)throw Error();
    const result=await response.json();if(!Array.isArray(result.busy))throw Error();
-   setBusy(result.busy);setHosted(result.hosted);setAvailability('ready');
+   setBusy(result.busy);setFacilities(result.facilities??null);setHosted(result.hosted);setAvailability('ready');
   }catch{setAvailability('error')}
  };
  useEffect(()=>{load();const i=setInterval(()=>{if(!document.hidden)load()},30000);return()=>clearInterval(i)},[]);
@@ -72,8 +73,10 @@ export default function Booking({pick,onTerms}){
   if(pick.in&&pick.out)selectDates(pick.in,pick.out,true);
   if(pick.atStart){setStep(0);setAgree(false)}
  },[pick]);
- const T=TYPES[f.type];
- const free=useMemo(()=>T.units.filter(u=>isFree(u,f.in,f.out,busy)),[busy,f.type,f.in,f.out]);
+ const choices=facilitiesFor(f.type,facilities);
+ const selected=choices.find(row=>row.unit===f.unit);
+ const T={...TYPES[f.type],units:choices.map(row=>row.unit),max:selected?.capacity??TYPES[f.type].max};
+ const free=useMemo(()=>facilitiesFor(f.type,facilities).map(row=>row.unit).filter(u=>isFree(u,f.in,f.out,busy)),[busy,facilities,f.type,f.in,f.out]);
  useEffect(()=>{
   if(bookAgain&&!datesConfirmed)return;
   setF(current=>{
@@ -81,14 +84,14 @@ export default function Booking({pick,onTerms}){
    return unit===current.unit?current:{...current,unit};
   });
  },[free,bookAgain,datesConfirmed]);
- const availOf=k=>TYPES[k].units.some(u=>isFree(u,f.in,f.out,busy)),alt=Object.keys(TYPES).filter(k=>k!==f.type&&availOf(k)).map(k=>TYPES[k].name);
- const capacity=capacityProblem(f.type,f.guests);
+ const availOf=k=>facilitiesFor(k,facilities).some(row=>isFree(row.unit,f.in,f.out,busy)),alt=Object.keys(TYPES).filter(k=>k!==f.type&&availOf(k)).map(k=>TYPES[k].name);
+ const capacity=capacityProblem(f.type,f.guests,selected?.capacity);
  const stayProblem=capacity||dateProblem(f.in,f.out,t0)||(free.includes(f.unit)?'':'Choose an available unit.');
  const canContinue=availability==='ready'&&!stayProblem&&(!bookAgain||datesConfirmed);
- const q=quote(f.type,+f.guests,f.in,f.out);
- const freeOf=k=>TYPES[k].units.filter(u=>isFree(u,f.in,f.out,busy)),famFree=freeOf('fam'),stdFree=freeOf('std'),isHall=f.type==='hall';
+ const q=quote(f.type,+f.guests,f.in,f.out,selected?.rate);
+ const freeOf=k=>facilitiesFor(k,facilities).filter(row=>isFree(row.unit,f.in,f.out,busy)),famFree=freeOf('fam'),stdFree=freeOf('std'),isHall=f.type==='hall';
  const nFam=isHall?Math.min(f.fr,famFree.length):0,nStd=isHall?Math.min(f.sr,stdFree.length):0;
- const rooms=[...famFree.slice(0,nFam).map(unit=>({type:'fam',unit,guests:4})),...stdFree.slice(0,nStd).map(unit=>({type:'std',unit,guests:2}))],rq=rooms.map(r=>({...r,q:quote(r.type,r.guests,f.in,f.out)}));
+ const rooms=[...famFree.slice(0,nFam).map(row=>({...row,type:'fam',guests:Math.min(4,row.capacity)})),...stdFree.slice(0,nStd).map(row=>({...row,type:'std',guests:Math.min(2,row.capacity)}))],rq=rooms.map(r=>({...r,q:quote(r.type,r.guests,f.in,f.out,r.rate)}));
  const grand=q.total+rq.reduce((a,r)=>a+r.q.total,0),grandDown=q.down+rq.reduce((a,r)=>a+r.q.down,0);
  const discount=redeem&&rewards?.balance>=rewards.points?Math.min(rewards.discount,grand):0;
  const discountedDown=grandDown-q.down+Math.ceil((q.total-discount)/2);
@@ -115,7 +118,7 @@ export default function Booking({pick,onTerms}){
   await copy(url,'Voucher link copied. Paste it into a message to share it.');
  };
  const canPay=hosted;
- const submit=async()=>{if(pending.current||!canPay)return;if(name.error){setErr(name.error);setTried(true);moveStep(1);return}const problem=validate(f,busy);if(problem){setErr(problem);moveStep(0);return}if(!agree)return setErr('Please accept the Terms & Conditions to continue.');pending.current=true;setSubmission({pending:true});setErr('');
+ const submit=async()=>{if(pending.current||!canPay)return;if(name.error){setErr(name.error);setTried(true);moveStep(1);return}const problem=validate(f,busy,facilities);if(problem){setErr(problem);moveStep(0);return}if(!agree)return setErr('Please accept the Terms & Conditions to continue.');pending.current=true;setSubmission({pending:true});setErr('');
   try{const r=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...f,accountBooking:Boolean(customer),createAccount:!customer&&signup==='yes',redeem:discount>0,guests:+f.guests,phone:'+63'+f.phone,event:isHall?f.event:'',rooms,acceptedTerms:agree})});const d=await r.json();
    if(!r.ok){setErr(d.error||'Something went wrong.');if(/booked/.test(d.error||'')){load();setStep(0)}}
    else {
@@ -161,7 +164,7 @@ export default function Booking({pick,onTerms}){
      <span className="field-label">Guests<RequiredMark/> ({T.min>1?`${T.min} to ${T.max}`:`up to ${T.max}`}{f.type==='hall'?', 31–40 incur ₱500 each':f.type==='std'?', 3rd guest ₱1,000/night':''})</span>
      <div className="flex items-center gap-5 py-3"><button type="button" aria-label="Fewer guests" className={stepBtn} disabled={Number(f.guests)<=T.min&&f.guests!==""} onClick={()=>set('guests',Math.min(T.max,Math.max(T.min,(Number(f.guests)||T.min)-1)))}>−</button><input type="text" inputMode="numeric" aria-label="Guest count" aria-invalid={!!capacity} aria-describedby={capacity?"bv-capacity-error":undefined} className="fld w-16 px-1 text-center text-xl font-semibold" value={f.guests} onChange={e=>set("guests",e.target.value)}/><button type="button" aria-label="More guests" className={stepBtn} disabled={Number(f.guests)>=T.max} onClick={()=>set('guests',Math.max(T.min,Math.min(T.max,(Number(f.guests)||0)+1)))}>+</button></div>{capacity&&<p id="bv-capacity-error" role="status" className="text-sm text-red-800">{capacity}</p>}
      <span className="field-label mt-5">Available for your dates<RequiredMark/></span>
-     <div className="mt-2 flex flex-wrap gap-2">{T.units.map(u=>{const ok=free.includes(u);return <button key={u} type="button" disabled={!ok} aria-pressed={f.unit===u} onClick={()=>set('unit',u)} className={f.unit===u?chip(true):ok?chip(false):'rounded-md border border-line px-4 py-3 text-sm text-ash line-through'}>{u}{!ok&&' · booked'}</button>})}</div>
+     <div className="mt-2 flex flex-wrap gap-2">{T.units.map(u=>{const ok=free.includes(u);return <button key={u} type="button" disabled={!ok} aria-pressed={f.unit===u} onClick={()=>set('unit',u)} className={f.unit===u?chip(true):ok?chip(false):'rounded-md border border-line px-4 py-3 text-sm text-ash line-through'}>{choices.find(row=>row.unit===u)?.name??u}{!ok&&' · booked'}</button>})}</div>
      </div></div>{isHall&&<EventPlanner event={f.event} onEvent={v=>set('event',v)} fam={nFam} std={nStd} onFam={v=>set('fr',v)} onStd={v=>set('sr',v)} famFree={famFree.length} stdFree={stdFree.length}/>}
     </m.div>
    :step===1?<m.div key="s1" {...slide} className="reserve-details"><h3 ref={stepHeading} data-booking-step="1" tabIndex={-1} className="reserve-heading mb-5">Who’s staying?</h3>{!customer&&<div className="mb-5 rounded-md border border-line bg-surface p-4">
@@ -210,7 +213,7 @@ export default function Booking({pick,onTerms}){
   {!done&&<aside className={(step===2?"":"reserve-summary-desktop ")+"reserve-summary on-dark"} aria-label="Stay summary">
    <h3 className="font-display h-md">Your stay</h3><p className="mt-2 text-sm text-paper/80">{T.name}{f.unit&&f.unit!==T.name?" · "+f.unit:""}{!f.unit?" · No unit available":""}</p>
    <dl className="reserve-dates"><div><dt>Check-in</dt><dd>{fmtDate(f.in)}</dd></div><div><dt>Check-out</dt><dd>{fmtDate(f.out)}</dd></div></dl>
-   <dl className="reserve-prices"><div><dt>{fmt(T.rate)} × {q.n} night{q.n===1?"":"s"}</dt><dd>{fmt(q.base)}</dd></div>{q.extra>0&&<div><dt>Extra guest fee</dt><dd>{fmt(q.extra)}</dd></div>}
+   <dl className="reserve-prices"><div><dt>{fmt(selected?.rate??T.rate)} × {q.n} night{q.n===1?"":"s"}</dt><dd>{fmt(q.base)}</dd></div>{q.extra>0&&<div><dt>Extra guest fee</dt><dd>{fmt(q.extra)}</dd></div>}
     {rq.map(r=><div key={r.unit}><dt>{r.unit} · {r.q.n} night{r.q.n===1?"":"s"}</dt><dd>{fmt(r.q.total)}</dd></div>)}
     <div className="reserve-total"><dt>Total</dt><dd>{fmt(grand-discount)}</dd></div><div><dt>Downpayment (50%)</dt><dd>{fmt(discountedDown)}</dd></div><div><dt>Balance at check-in</dt><dd>{fmt(grand-discount-discountedDown)}</dd></div></dl></aside>}
   {showMobileQuote&&<div className="sticky bottom-0 z-10 -mx-5 flex items-center justify-between gap-4 border-t border-line bg-paper px-5 pb-safe pt-3 md:-mx-12 md:px-12 lg:hidden" aria-live="polite">

@@ -1,4 +1,5 @@
 'use client';
+import CancellationDialog from './CancellationDialog';
 import {useLayoutEffect,useState} from 'react';import Link from 'next/link';
 import {fmt,nightsBetween,validEmail} from '../lib/rules.js';import {fmtDate,fmtStamp} from '../lib/format.js';import Logo from './Logo';import {EmailField} from './ContactFields';import PayInfo,{ContactLine} from './PayInfo';import {Stars} from './Reviews';
 import {useReservationDraft} from './ReservationDraft';
@@ -54,17 +55,18 @@ export default function MyBooking(){
   event.preventDefault();if(action)return;
   setRmsg('');setAction('review');
   try{
-   const response=await post('/api/reviews',{id:r.id,email:matchedEmail,rating:rate,text}),result=await response.json();
+   const isAnonymous=new FormData(event.currentTarget).has('isAnonymous');
+   const response=await post('/api/reviews',{id:r.id,email:matchedEmail,rating:rate,text,isAnonymous}),result=await response.json();
    if(response.ok)setR(previous=>({...previous,canReview:false,review:result.review}));
    else setRmsg(result.error||'Could not submit the review.');
   }catch{setRmsg('Connection problem. Please try again.')}
   finally{setAction('')}
  };
- const cancel=async()=>{
+ const cancel=async ({reason,details})=>{
   if(action)return;
   setErr('');setAction('cancel');
   try{
-   const response=await post('/api/lookup/cancel',{id:r.id,email:matchedEmail}),result=await response.json();
+   const response=await post('/api/lookup/cancel',{id:r.id,email:matchedEmail,reason,details}),result=await response.json();
    if(response.ok){setR(result);setAsk(false)}else setErr(result.error||'Could not cancel the booking.');
   }catch{setErr('Connection problem. Please try again.')}
   finally{setAction('')}
@@ -86,7 +88,13 @@ export default function MyBooking(){
    {r.status==='pending'&&<><p className={note+'border-amber-600 bg-amber-50 text-amber-900'}>Your dates are held until <b>{fmtStamp(r.dueBy)}</b>.</p>{r.hosted?null:r.downReceived?<p className="mt-3 text-sm font-medium text-emerald-800">Downpayment received. We are confirming your booking.</p>:<PayInfo id={r.id} down={Math.max(0,r.down-r.paid)||r.down} dueBy={r.dueBy}/>}</>}
    {(r.hosted||['confirmed','completed'].includes(r.status))&&<Link className="pill mt-4" href={'/checkout/'+r.id+'?t='+r.token}>{r.hosted?'View checkout':'Save this reservation'}</Link>}
    {r.cancel&&<p className={note+(r.cancel.refundable?'border-emerald-600 bg-emerald-50 text-emerald-900':'border-red-600 bg-red-50 text-red-900')}>{r.cancel.refundable?<>Free cancellation until <b>{fmtDate(r.cancel.lastFreeDay)}</b>. After that, cancellations are non-refundable.</>:<>This booking is within 3 days of check-in, so a cancellation is <b>non-refundable</b>.</>}</p>}
-   {r.canCancel&&<div className="mt-4">{!ask?<button onClick={()=>setAsk(true)} className="min-h-11 w-full rounded-md border border-red-700 px-6 py-2.5 text-base font-medium text-red-800 transition-colors hover:bg-red-700 hover:text-white sm:w-auto sm:text-sm">Cancel this booking</button>:<div role="alertdialog" className="rounded-md border border-red-700 bg-red-50 p-4 text-sm text-red-950"><p>{r.cancel?.refundable?(r.paid>0?`Cancel now? Your ${fmt(r.paid)} payment will be refunded by the hotel.`:'Cancel now? You have not paid anything yet.'):`Cancel now? This is within 3 days of check-in, so ${r.paid>0?fmt(r.paid)+' paid':'any payment'} is non-refundable.`}</p><div className="mt-3 flex flex-wrap gap-3"><button disabled={!!action} onClick={cancel} className="min-h-11 rounded-md bg-red-700 px-5 py-2 font-semibold text-white hover:bg-red-800">{action==='cancel'?'Cancelling…':'Yes, cancel booking'}</button><button disabled={!!action} onClick={()=>setAsk(false)} className="min-h-11 px-3 font-medium">Keep it</button></div></div>}<ContactLine className="mt-3 block text-sm text-ash"/></div>}
+   {r.canCancel&&<div className="mt-4">
+    <button onClick={()=>{setErr('');setAsk(true)}} className="pill border-red-700 text-red-800">Cancel this booking</button>
+    <ContactLine className="mt-3 block text-sm text-ash"/>
+    {ask&&<CancellationDialog busy={action==='cancel'} error={err} onClose={()=>{setErr('');setAsk(false)}} onConfirm={cancel}
+     policy={r.cancel?.refundable?(r.paid>0?`The hotel will arrange a refund of ${fmt(r.paid)}.`:'No payment has been recorded.'):'Payments are non-refundable within three days of check-in.'}/>}
+   </div>}
+   {r.cancellation&&<p className="mt-3 text-sm"><strong>Cancellation reason:</strong> {r.cancellation.reason}{r.cancellation.details&&<> · {r.cancellation.details}</>}</p>}
    {r.refund&&<p className={note+(r.refund.refundable?'border-emerald-600 bg-emerald-50 text-emerald-900':'border-ink/55 bg-paper text-ash')}>{r.refund.refundable?`The hotel will refund your ${fmt(r.refund.amount)}. They will contact you about how.`:`This booking was cancelled under 3 days before check-in, so ${fmt(r.refund.amount)} is non-refundable.`}</p>}
    {r.status==='expired'&&<p className={note+'border-line bg-fog text-ink'}>Your hold expired and the dates were released. <Link href="/#reserve" className="underline">Check availability again</Link>.</p>}
    {!['cancelled','expired'].includes(r.status)&&<div className="mt-7"><Link href={`/voucher/${r.id}?t=${r.token}&from=lookup`} className="btn w-full py-4 text-base sm:w-auto sm:py-2.5 sm:text-[.9375rem]">Open voucher (print / save PDF)</Link></div>}
@@ -98,4 +106,6 @@ export default function MyBooking(){
       <span aria-hidden="true" className={'grid h-12 w-12 place-items-center rounded text-3xl transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-tile '+(i<=rate?'text-tile':'text-ink/55 hover:text-tile')}>★</span>
      </label>)}</div>
     <label className="field-label mt-3" htmlFor="bv-review-text">Your review</label><textarea id="bv-review-text" required minLength={10} maxLength={600} rows={4} value={text} onChange={e=>setText(e.target.value)} placeholder="Tell future guests about your stay…" className="fld mt-1 text-sm"/>
-    <div className="mt-3 flex flex-wrap items-center gap-4"><button disabled={!rate||!!action} className="btn w-full px-7 py-4 text-base sm:w-auto sm:py-2.5 sm:text-[.9375rem]">{action==='review'?'Submitting…':'Submit review'}</button><span role="alert" className="text-sm font-medium text-red-700">{rmsg}</span></div><p className="mt-2 text-sm text-ash">Reviews are checked by our team before they appear. Only your first name and last initial are shown.</p></form>}</section>}</main>}
+    <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="isAnonymous" defaultChecked/> Post as anonymous</label>
+    <p className="text-sm text-ash">If unchecked, readers see your masked name.</p>
+    <div className="mt-3 flex flex-wrap items-center gap-4"><button disabled={!rate||!!action} className="btn w-full px-7 py-4 text-base sm:w-auto sm:py-2.5 sm:text-[.9375rem]">{action==='review'?'Submitting…':'Submit review'}</button><span role="alert" className="text-sm font-medium text-red-700">{rmsg}</span></div><p className="mt-2 text-sm text-ash">Our team checks reviews before they appear on the site.</p></form>}</section>}</main>}

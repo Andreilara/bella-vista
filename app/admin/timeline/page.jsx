@@ -13,13 +13,13 @@ const shortDay=new Intl.DateTimeFormat('en-PH',{weekday:'short',timeZone:'UTC'})
 const monthName=new Intl.DateTimeFormat('en-PH',{month:'long',year:'numeric',timeZone:'UTC'});
 const asDate=day=>new Date(day+'T00:00:00Z');
 const weekend=day=>[0,6].includes(asDate(day).getUTCDay());
-const unitCount=Object.values(TYPES).reduce((count,type)=>count+type.units.length,0);
 
 export default function Timeline(){
  const current=today();
  const [start,setStart]=useState(()=>addDays(current,-3));
  const [dayCount,setDayCount]=useState(28);
  const [rows,setRows]=useState(null);
+ const [facilities,setFacilities]=useState([]);
  const [error,setError]=useState('');
  const [selected,setSelected]=useState(null);
  const bookingTrigger=useRef(null),detailsHeading=useRef(null);
@@ -38,7 +38,8 @@ export default function Timeline(){
   try{
    const response=await api('/api/bookings?all=1');
    if(!response.ok)throw Error();
-   setRows((await response.json()).bookings);
+   const data=await response.json();
+   setRows(data.bookings);setFacilities(data.facilities??[]);
    setError('');
   }catch{setError('Could not load reservations.')}
  },[]);
@@ -69,7 +70,7 @@ export default function Timeline(){
  return <main className="staff-page timeline-page">
   <header className="timeline-heading">
    <h1 className="font-display h-lg">Timeline</h1>
-   {rows&&<p><strong>{occupied} / {unitCount}</strong> units reserved today</p>}
+   {rows&&<p><strong>{occupied} / {facilities.length}</strong> units reserved today</p>}
   </header>
   {error&&<p className="mt-4 text-sm text-red-700" role="alert">{error} <button className="lnk" onClick={load}>Retry</button></p>}
   {rows&&<section className="timeline-shell" aria-label="Reservation calendar">
@@ -95,8 +96,8 @@ export default function Timeline(){
      </div>
      {Object.entries(TYPES).map(([key,type])=><div key={key} className="timeline-group">
       <h3>{type.name}</h3>
-      {type.units.map(unit=><div key={unit} className="timeline-row">
-       <div className="timeline-unit">{unit}</div>
+      {facilities.filter(row=>row.type===key).map(({unit,name})=><div key={unit} className="timeline-row">
+       <div className="timeline-unit">{name}</div>
        <div className="timeline-days timeline-lane">
         {days.map(day=><span key={day} className="timeline-day" data-today={day===current} data-weekend={weekend(day)} aria-hidden="true"/>)}
         {visible.filter(row=>row.unit===unit).map(row=>{
