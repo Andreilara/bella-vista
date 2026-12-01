@@ -101,8 +101,8 @@ export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail
      {!confirm?(sentTo?<div className="space-y-3">
       <input type="hidden" name="email" value={sentTo}/>
       <p className="break-words">We've sent a verification link to {sentTo}. Click the "Confirm Email Address" button in the email to verify it. The link expires in 24 hours.</p>
-      <p className="text-sm text-ash">Didn't get it? Check your spam folder or <button type="submit" className="lnk" disabled={busy||seconds>0}>Resend email</button>.</p>
-      {seconds>0&&<p className="text-sm text-ash">Resend available in {seconds}s.</p>}
+      {!emailConfirmed&&<p className="text-sm text-ash">Didn't get it? Check your spam folder or <button type="submit" className="lnk" disabled={busy||seconds>0}>Resend email</button>.</p>}
+      {!emailConfirmed&&seconds>0&&<p className="text-sm text-ash">Resend available in {seconds}s.</p>}
       {resendNotice&&<p role="status" className="text-sm text-tile">{resendNotice}</p>}
      </div>:<div>
       <label htmlFor="signup-email" className="field-label">Email address<RequiredMark/></label>
@@ -127,10 +127,11 @@ export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail
       </div>
      </fieldset>)}
      {error&&<p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</p>}
-     {!sentTo&&<div className="border-t border-line pt-5">
-      <button className="btn w-full sm:w-auto" disabled={busy}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':'Send verification link'}</button>
+     {(!sentTo||emailConfirmed)&&<div className="border-t border-line pt-5">
+      {!confirm&&emailConfirmed
+       ?<Link href="/sign-up?continue=1" prefetch={false} className="btn inline-block">Create account</Link>
+       :<button className="btn w-full sm:w-auto" disabled={busy}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':'Send verification link'}</button>}
      </div>}
-     {!confirm&&emailConfirmed&&<Link href="/sign-up?continue=1" prefetch={false} className="btn inline-block">Continue to create account</Link>}
     </form>
    </section>
   </div>
