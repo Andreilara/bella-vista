@@ -30,8 +30,9 @@ export default function VerifyEmailStatus({token}){
    {!message?<LoadingSkeleton label="Verifying email address" variant="actions"/>:<>
     <h1 className="font-display h-lg">{message[0]}</h1>
     <p role={status==='error'?'alert':'status'}>{message[1]}</p>
-    {status==='error'?<button type="button" className="pill" onClick={()=>{setStatus('');setAttempt(value=>value+1)}}>Try again</button>
-     :<Link href={verified?'/sign-up?continue=1':'/sign-up'} prefetch={false} className="btn">{verified?'Continue to create account':'Send a new verification email'}</Link>}
+    {verified?<p className="text-sm text-ash">Return to the sign-up tab where you requested the email.</p>
+     :status==='error'?<button type="button" className="pill" onClick={()=>{setStatus('');setAttempt(value=>value+1)}}>Try again</button>
+     :<Link href="/sign-up" prefetch={false} className="btn">Send a new verification email</Link>}
    </>}
   </section>
  </main>;

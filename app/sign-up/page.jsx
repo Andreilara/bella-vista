@@ -10,5 +10,5 @@ export default async function SignUpPage({searchParams}) {
  const proof=signupVerification(browserToken);
  const bookingId=proof?.bookingId||(typeof params.booking==='string'&&/^BV-[A-F0-9]{8}$/.test(params.booking)?params.booking:'');
  const continueSignup=params.continue==='1'&&Boolean(proof);
- return <SignUp bookingId={bookingId} confirm={continueSignup} verified={Boolean(proof)} waiting={Boolean(browserToken)} verifiedEmail={continueSignup?proof.email:undefined} expired={Boolean(params.confirm&&!proof)}/>;
+ return <SignUp bookingId={bookingId} confirm={continueSignup} waiting={Boolean(browserToken)} verifiedEmail={continueSignup?proof.email:undefined} expired={Boolean(params.confirm&&!proof)}/>;
 }

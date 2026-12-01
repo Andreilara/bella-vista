@@ -25,23 +25,29 @@ const groups=[
  {label:'Password',fields:fields.slice(6)}
 ];
 
-export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail,expired}) {
+export default function SignUp({bookingId,confirm,waiting,verifiedEmail,expired}) {
  const [prefill,setPrefill]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[passwordMismatch,setPasswordMismatch]=useState(false),[sentTo,setSentTo]=useState('');
  const [birthdate,setBirthdate]=useState(''),[resendAt,setResendAt]=useState(0),[seconds,setSeconds]=useState(0);
  const [password,setPassword]=useState('');
- const [emailConfirmed,setEmailConfirmed]=useState(verified),[resendNotice,setResendNotice]=useState('');
+ const [resendNotice,setResendNotice]=useState('');
  const age=ageOn(birthdate);
  useEffect(()=>{
   if(confirm||(!sentTo&&!waiting))return;
   const controller=new AbortController();
+  let checking=false;
   const check=async()=>{
+   if(checking||controller.signal.aborted)return;
+   checking=true;
    try{
     const response=await fetch('/api/customer?signup=status',{cache:'no-store',signal:controller.signal});
-    if(response.ok&&!controller.signal.aborted)setEmailConfirmed((await response.json()).verified);
-   }catch{}
+    if(response.ok&&(await response.json()).verified&&!controller.signal.aborted){
+     controller.abort();
+     window.location.replace('/sign-up?continue=1');
+    }
+   }catch{}finally{checking=false}
   };
-  check();
-  const timer=setInterval(check,3000);
+  void check();
+  const timer=setInterval(check,2500);
   window.addEventListener('focus',check);
   return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',check)};
  },[confirm,sentTo,waiting]);
@@ -74,7 +80,7 @@ export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail
    if(!response.ok)throw Error(result.error);
    if(!confirm){
     if(sentTo)setResendNotice(`A new verification email has been sent to ${data.email}.`);
-    setEmailConfirmed(false);setSentTo(data.email);setSeconds(60);setResendAt(Date.now()+60000);
+    setSentTo(data.email);setSeconds(60);setResendAt(Date.now()+60000);
     setBusy(false);
     return;
    }
@@ -126,7 +132,6 @@ export default function SignUp({bookingId,confirm,verified,waiting,verifiedEmail
      {!sentTo&&<div className="border-t border-line pt-5">
       <button className="btn w-full sm:w-auto" disabled={busy}>{busy?(confirm?'Creating account...':'Sending link...'):confirm?'Create account':'Send verification link'}</button>
      </div>}
-     {!confirm&&emailConfirmed&&<Link href="/sign-up?continue=1" prefetch={false} className="btn inline-block">Continue to create account</Link>}
     </form>
    </section>
   </div>
