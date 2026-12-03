@@ -1,7 +1,7 @@
 process.env.DB_PATH=':memory:';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {today,addDays,TYPES,capacityProblem,checkoutReached} from '../lib/rules.js';
-import {createReservation,changeStatus,lookup,voucher,submitReview,addEntry,reconcileCompletedStays,reschedule} from '../lib/bookings.js';
+import {createReservation,changeStatus,checkOutStay,lookup,voucher,submitReview,addEntry,reconcileCompletedStays,reschedule} from '../lib/bookings.js';
 import {listBookings,busyList,listAudit,approvedReviews,updateReview,allReviews,getDb,getGroup,findActiveByEmail} from '../lib/db.js';
 import {report,toCsv} from '../lib/reports.js';
 import {rangeFrom} from '../lib/range.js';
@@ -48,6 +48,18 @@ test('checkout is reached at noon Philippine time',()=>{
  const date='2026-11-20';
  assert.equal(checkoutReached(date,Date.parse('2026-11-20T03:59:59Z')),false);
  assert.equal(checkoutReached(date,Date.parse('2026-11-20T04:00:00Z')),true);
+});
+test('staff can check out a fully paid guest before the scheduled checkout',()=>{
+ const r=book({unit:'Room C',in:d(120),out:d(121),guests:2});
+ pay(r.id,r.down);
+ assert.ok(changeStatus(r.id,'confirmed').ok);
+ assert.match(checkOutStay(r.id,'desk').error,/Check-in time/);
+ getDb().prepare('UPDATE bookings SET check_in=?,check_out=? WHERE id=?').run(d(-1),d(1),r.id);
+ assert.match(checkOutStay(r.id,'desk').error,/remaining balance/);
+ assert.ok(pay(r.id,r.total-r.down).ok);
+ assert.ok(checkOutStay(r.id,'desk').ok);
+ assert.equal(lookup(r.id,guest.email).status,'completed');
+ assert.equal(lookup(r.id,guest.email).canReview,true);
 });
 test('reviews: only completed stays, once, moderated before they show',()=>{
  const r=book({unit:'Room B',in:d(70),out:d(71),guests:2});
