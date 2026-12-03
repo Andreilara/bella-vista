@@ -3,7 +3,7 @@ import CancellationDialog from './CancellationDialog';
 import LoadingSkeleton from './LoadingSkeleton';
 import {useCallback,useEffect,useState} from 'react';
 import {useStaffDraft} from './StaffContext';
-import {TYPES,fmt,quote,nightsBetween,expired} from '../lib/rules.js';import {fmtShort,fmtStamp} from '../lib/format.js';import {api} from '../lib/adminClient.js';
+import {TYPES,fmt,quote,nightsBetween,expired,today} from '../lib/rules.js';import {fmtShort,fmtStamp} from '../lib/format.js';import {api} from '../lib/adminClient.js';
 import {LEDGER_METHODS} from '../lib/payment-methods.js';
 const PRESETS=[['No-smoking fine',2000],['Damage / breakage',0],['Extra guest / late check-out',0],['Other',0]];
 const TONE={pending:'bg-amber-100 text-amber-900',confirmed:'bg-emerald-100 text-emerald-900',cancelled:'bg-red-100 text-red-900',completed:'bg-sky-100 text-sky-900',expired:'bg-ink/10 text-ash'};
@@ -25,7 +25,7 @@ export default function BookingPanel({id,onChange,onClose}){
  },[id]);
  useEffect(()=>{setD(null);setMode(null);setMsg('');load()},[load]);
  if(!d)return loadError?<div className="p-6"><p role="alert">{loadError}</p><button className="pill mt-3" onClick={load}>Retry</button>{onClose&&<button className="pill ml-2" onClick={onClose}>Close</button>}</div>:<LoadingSkeleton label="Loading booking details" className="p-6"/>;
- const p=d.rows.find(r=>r.id===r.group)||d.rows[0],t=d.totals,st=expired(p)?'expired':p.status,open=['pending','confirmed'].includes(p.status),single=d.rows.length===1,f=drafts[mode]||{};
+ const p=d.rows.find(r=>r.id===r.group)||d.rows[0],t=d.totals,st=expired(p)?'expired':p.status,open=['pending','confirmed'].includes(p.status)||(p.status==='completed'&&!d.stayEnded&&p.in>=today()),single=d.rows.length===1,f=drafts[mode]||{};
  const setF=update=>setDrafts(all=>({...all,[mode]:update(all[mode])}));
  const set=(k,v)=>setF(x=>({...x,[k]:v}));
  const run=async(path,body,method='POST')=>{
@@ -63,9 +63,9 @@ export default function BookingPanel({id,onChange,onClose}){
   <p className="mt-2 text-xs text-ash">Downpayment required: {fmt(t.down)} · {t.downShort===0?<span className="text-emerald-800">received</span>:<span className="text-amber-800">{fmt(t.downShort)} still to receive</span>}</p>
   {d.refund&&<p className={'mt-4 border-l-2 pl-4 text-sm '+(d.refund.refundable?'border-amber-600 text-amber-900':'border-ink/55 text-ash')}>{d.refund.refundable?`Cancelled 3+ days before check-in: ${fmt(d.refund.amount)} is due back to the guest. Record the refund once it is sent.`:`Cancelled under 3 days before check-in: ${fmt(d.refund.amount)} is non-refundable and kept by the hotel.`}</p>}
   <div className="mt-6 flex flex-wrap gap-2">{st==='pending'&&<Btn on={()=>status('confirmed')} disabled={t.downShort>0} title={t.downShort>0?'Record the downpayment first':''} cls="border-emerald-700 text-emerald-800 hover:bg-emerald-700 hover:text-white">Approve</Btn>}
-   {p.status==='confirmed'&&Date.now()>=Date.parse(p.in+'T14:00:00+08:00')&&<Btn disabled={t.balance>0} title={t.balance>0?'Record the remaining balance first':''} on={()=>{if(window.confirm('Confirm the guest has checked out?'))void run('/api/bookings/'+id,{status:'completed',checkedOut:true},'PATCH')}} cls="border-sky-700 text-sky-800 hover:bg-sky-700 hover:text-white">Check out guest</Btn>}
+   {['confirmed','completed'].includes(p.status)&&!d.stayEnded&&Date.now()>=Date.parse(p.in+'T14:00:00+08:00')&&<Btn disabled={t.balance>0} title={t.balance>0?'Record the remaining balance first':''} on={()=>{if(window.confirm('Confirm the guest has checked out?'))void run('/api/bookings/'+id,{status:'completed',checkedOut:true},'PATCH')}} cls="border-sky-700 text-sky-800 hover:bg-sky-700 hover:text-white">Check out guest</Btn>}
    {!['cancelled','expired'].includes(st)&&<Btn on={()=>start('pay')}>Record payment</Btn>}{['confirmed','completed'].includes(p.status)&&<Btn on={()=>start('charge')}>Add fine / charge</Btn>}{t.paid>0&&<Btn on={()=>start('refund')}>Record refund</Btn>}
-   {open&&st!=='expired'&&<Btn on={()=>start('move')}>Reschedule</Btn>}{open&&<Btn on={()=>status('cancelled')} cls="border-red-700 text-red-800 hover:bg-red-700 hover:text-white">Cancel booking</Btn>}</div>
+   {open&&st!=='expired'&&<Btn on={()=>start('move')}>Reschedule</Btn>}{(open||(p.status==='completed'&&!d.stayEnded&&p.in>=today()))&&<Btn on={()=>status('cancelled')} cls="border-red-700 text-red-800 hover:bg-red-700 hover:text-white">Cancel booking</Btn>}</div>
   {p.cancellationReason&&<p className="mt-3 text-sm"><strong>Cancellation reason:</strong> {p.cancellationReason}{p.cancellationDetails&&<> · {p.cancellationDetails}</>}<br/>Cancelled by {p.cancelledByRole}{p.cancelledBy&&<> (ID {p.cancelledBy})</>} on {new Date(p.cancelledAt).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}.</p>}
   {mode==='cancel'&&<CancellationDialog staff busy={busy} error={msg} onClose={()=>{setMsg('');setMode(null)}}
    policy="Cancellation releases every unit in the booking. Payments are refundable when cancelled at least three days before check-in."

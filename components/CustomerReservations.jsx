@@ -57,7 +57,7 @@ export default function CustomerReservations() {
    else setError(message);
   } finally{setBusy(false)}
  }
- const isPast=booking=>checkoutReached(booking.out)||['completed','cancelled','expired'].includes(booking.status);
+ const isPast=booking=>booking.stayEnded||checkoutReached(booking.out)||['cancelled','expired'].includes(booking.status);
  const rewards=data?.rewards;
  const points=Math.max(0,rewards?.balance??0);
  return <main className="mx-auto min-h-screen max-w-6xl px-5 py-6 sm:px-8 sm:py-10">
@@ -118,7 +118,7 @@ export default function CustomerReservations() {
          {booking.canReview&&<button className="pill" disabled={busy} onClick={()=>setEditing({id:booking.id,action:'review'})}>Rate your stay</button>}
          {past&&<Link className="pill" href={'/?reserve=1&again='+booking.id+'#reserve'}>Book again</Link>}
          {booking.hosted&&booking.status==='pending'&&<Link className="pill" href={'/checkout/'+booking.id+'?t='+booking.token}>Check payment</Link>}
-         {booking.canCancel&&(!booking.hosted||booking.status==='confirmed')&&<button className="pill" disabled={busy} onClick={()=>setEditing({id:booking.id,action:'reschedule'})}>Reschedule</button>}
+         {booking.canCancel&&(!booking.hosted||['confirmed','completed'].includes(booking.status))&&<button className="pill" disabled={busy} onClick={()=>setEditing({id:booking.id,action:'reschedule'})}>Reschedule</button>}
          {booking.canCancel&&<button className="lnk inline-flex min-h-11 items-center px-2 text-sm" disabled={busy} onClick={()=>setEditing({id:booking.id,action:'cancel'})}>Cancel reservation</button>}
         </div>
         {booking.cancellation&&<p className="mt-3 text-sm"><strong>Cancellation reason:</strong> {booking.cancellation.reason}{booking.cancellation.details&&<> · {booking.cancellation.details}</>}</p>}

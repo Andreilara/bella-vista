@@ -12,7 +12,7 @@ export default async function Voucher({params,searchParams}){
  if(!v)notFound();
  const returnHref=from==='lookup'?'/my-booking?ref='+encodeURIComponent(v.id):from==='reservation'?'/#reserve':'/';
  const returnLabel=from==='lookup'?'Back to My Booking':from==='reservation'?'Back to your reservation':'Back to website';
- const CONTACT=getContact(),[label,help,tone]=NOTE[v.status],n=nightsBetween(v.in,v.out),qr=qrSvg(SITE+reservationDashboardHref(v.id),{margin:4});
+ const CONTACT=getContact(),[label,help,tone]=v.status==='completed'&&!v.stayEnded?['Paid in full','Present this voucher at check-in.','bg-emerald-100 text-emerald-900']:NOTE[v.status],n=nightsBetween(v.in,v.out),qr=qrSvg(SITE+reservationDashboardHref(v.id),{margin:4});
  const Row=({a,b})=><div className="flex justify-between gap-6 border-b border-ink/10 py-2.5"><dt className="text-ash">{a}</dt><dd className="text-right font-medium">{b}</dd></div>;
  return <main className="min-h-screen px-3 pb-safe pt-[max(1rem,env(safe-area-inset-top))] md:px-4 md:py-16"><div className="mx-auto max-w-2xl">
   <div className="noprint mb-6 flex flex-wrap items-center justify-between gap-3"><BackLink href={returnHref}>{returnLabel}</BackLink><PrintButton/></div>
