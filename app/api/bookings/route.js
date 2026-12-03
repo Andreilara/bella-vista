@@ -1,5 +1,5 @@
 import {after,NextResponse} from 'next/server';import {listBookings,busyList,ledgerTotals,dataVersion} from '../../../lib/db.js';import {need} from '../../../lib/auth';import limit from '../../../lib/limit';
-import {createReservation} from '../../../lib/bookings.js';import {ip} from '../../../lib/ip.js';
+import {createReservation,reconcileCompletedStays} from '../../../lib/bookings.js';import {ip} from '../../../lib/ip.js';
 import {currentCustomer} from '../../../lib/customer-auth.js';
 import {bookingName} from '../../../lib/rules.js';
 import {mockEnabled,reconcileExpiredCheckouts} from '../../../lib/checkout.js';
@@ -10,6 +10,7 @@ export const dynamic='force-dynamic';
 const err=(error,status)=>NextResponse.json({error},{status});
 export async function GET(req){
  if(new URL(req.url).searchParams.get('all')){const a=await need();if(a.error)return err(a.error,a.code);
+  reconcileCompletedStays();
   // The staff screens poll every few seconds. If nothing changed since their last fetch, answer 304 and skip building ~1 MB of JSON.
   const facilities=inventory();
   const v='W/"'+createHash('sha256').update(dataVersion()+JSON.stringify(facilities)).digest('hex')+'"';

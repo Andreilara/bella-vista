@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {currentCustomer} from '../../../../lib/customer-auth.js';
 import {bookingsForUser,getBooking,getDb,getGroup} from '../../../../lib/db.js';
-import {cancelByGuest,reschedule,submitReview,summarize} from '../../../../lib/bookings.js';
+import {cancelByGuest,reconcileCompletedStays,reschedule,submitReview,summarize} from '../../../../lib/bookings.js';
 import {mockEnabled,reconcileExpiredCheckouts} from '../../../../lib/checkout.js';
 import {rewardBalance,REWARDS} from '../../../../lib/loyalty.js';
 
@@ -9,6 +9,7 @@ export async function GET() {
  const user = await currentCustomer();
  if (!user) return NextResponse.json({error:'Sign in to view reservations.'},{status:401});
  await reconcileExpiredCheckouts();
+ reconcileCompletedStays();
  const bookings = bookingsForUser(user.id).map(row=>summarize(getGroup(row.group)));
  const history = getDb().prepare("SELECT booking_id,points,kind,at FROM loyalty_history WHERE user_id=? AND kind NOT IN ('reserved','reservation settled') ORDER BY id DESC LIMIT 8").all(user.id);
  return NextResponse.json({user,bookings,hosted:mockEnabled(),rewards:{...REWARDS,balance:rewardBalance(user.id),history}});

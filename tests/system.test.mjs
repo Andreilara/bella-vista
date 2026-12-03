@@ -1,7 +1,7 @@
 process.env.DB_PATH=':memory:';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {today,addDays,TYPES,capacityProblem,checkoutReached} from '../lib/rules.js';
-import {createReservation,changeStatus,lookup,voucher,submitReview,addEntry,reschedule} from '../lib/bookings.js';
+import {createReservation,changeStatus,lookup,voucher,submitReview,addEntry,reconcileCompletedStays,reschedule} from '../lib/bookings.js';
 import {listBookings,busyList,listAudit,approvedReviews,updateReview,allReviews,getDb,getGroup,findActiveByEmail} from '../lib/db.js';
 import {report,toCsv} from '../lib/reports.js';
 import {rangeFrom} from '../lib/range.js';
@@ -55,8 +55,12 @@ test('reviews: only completed stays, once, moderated before they show',()=>{
  assert.equal(changeStatus(r.id,'completed').code,400);
  pay(r.id,r.down);assert.ok(changeStatus(r.id,'confirmed').ok);
  assert.match(changeStatus(r.id,'completed').error,/check-out/);
+ assert.ok(pay(r.id,r.total-r.down).ok);
+ reconcileCompletedStays();
+ assert.equal(lookup(r.id,guest.email).status,'confirmed');
  getDb().prepare('UPDATE bookings SET check_in=?,check_out=? WHERE id=?').run(d(-2),d(-1),r.id);
- assert.ok(changeStatus(r.id,'completed').ok);
+ assert.equal(lookup(r.id,guest.email).status,'completed');
+ assert.equal(lookup(r.id,guest.email).canReview,true);
  assert.ok(submitReview({id:r.id,email:'x@y.com',rating:5,text:'Wonderful stay here'}).error);
  assert.ok(submitReview({id:r.id,email:guest.email,rating:9,text:'Wonderful stay here'}).error);
  assert.ok(submitReview({id:r.id,email:guest.email,rating:5,text:'short'}).error);
