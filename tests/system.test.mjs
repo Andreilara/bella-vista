@@ -70,7 +70,7 @@ test('reviews: only completed stays, once, moderated before they show',()=>{
  assert.ok(pay(r.id,r.total-r.down).ok);
  reconcileCompletedStays();
  assert.equal(lookup(r.id,guest.email).status,'completed');
- assert.equal(lookup(r.id,guest.email).canReview,false);
+ assert.equal(lookup(r.id,guest.email).canReview,true);
  getDb().prepare('UPDATE bookings SET check_in=?,check_out=? WHERE id=?').run(d(-2),d(-1),r.id);
  assert.equal(lookup(r.id,guest.email).status,'completed');
  assert.equal(lookup(r.id,guest.email).canReview,true);

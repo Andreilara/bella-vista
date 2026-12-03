@@ -57,7 +57,7 @@ export default function CustomerReservations() {
    else setError(message);
   } finally{setBusy(false)}
  }
- const isPast=booking=>booking.stayEnded||checkoutReached(booking.out)||['cancelled','expired'].includes(booking.status);
+ const isPast=booking=>checkoutReached(booking.out)||['completed','cancelled','expired'].includes(booking.status);
  const rewards=data?.rewards;
  const points=Math.max(0,rewards?.balance??0);
  return <main className="mx-auto min-h-screen max-w-6xl px-5 py-6 sm:px-8 sm:py-10">
