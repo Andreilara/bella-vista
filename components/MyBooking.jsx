@@ -1,5 +1,6 @@
 'use client';
 import CancellationDialog from './CancellationDialog';
+import StarRating from './StarRating';
 import LoadingSkeleton from './LoadingSkeleton';
 import {useLayoutEffect,useState} from 'react';import Link from 'next/link';
 import {fmt,nightsBetween,validEmail} from '../lib/rules.js';import {fmtDate,fmtStamp} from '../lib/format.js';import Logo from './Logo';import {EmailField} from './ContactFields';import PayInfo,{ContactLine} from './PayInfo';import {Stars} from './Reviews';
@@ -102,11 +103,7 @@ export default function MyBooking(){
    {!['cancelled','expired'].includes(r.status)&&<div className="mt-7"><Link href={`/voucher/${r.id}?t=${r.token}&from=lookup`} className="btn w-full py-4 text-base sm:w-auto sm:py-2.5 sm:text-[.9375rem]">Open voucher (print / save PDF)</Link></div>}
    {r.review&&<div className="mt-8 border-t border-line pt-6"><p className="text-sm text-ash">Your review · {r.review.status==='approved'?'published':r.review.status==='rejected'?'declined':'awaiting approval'}</p><Stars n={r.review.rating} className="mt-2 block"/><p className="mt-2">“{r.review.text}”</p></div>}
    {r.canReview&&<form onSubmit={review} className="mt-8 border-t border-line pt-6"><h3 className="font-display h-md">How was your stay?</h3>
-    <p id="bv-review-rating" className="field-label mt-3">Rating</p>
-    <div role="radiogroup" aria-labelledby="bv-review-rating" className="mt-1 flex gap-1">{[1,2,3,4,5].map(i=><label key={i} className="cursor-pointer">
-      <input type="radio" className="peer sr-only" name="review-rating" value={i} checked={rate===i} onChange={()=>setRate(i)} aria-label={i+' star'+(i>1?'s':'')}/>
-      <span aria-hidden="true" className={'grid h-12 w-12 place-items-center rounded text-3xl transition-colors peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-tile '+(i<=rate?'text-tile':'text-ink/55 hover:text-tile')}>★</span>
-     </label>)}</div>
+    <div className="mt-3"><StarRating name="review-rating" value={rate} onChange={setRate}/></div>
     <label className="field-label mt-3" htmlFor="bv-review-text">Your review</label><textarea id="bv-review-text" required minLength={10} maxLength={600} rows={4} value={text} onChange={e=>setText(e.target.value)} placeholder="Tell future guests about your stay…" className="fld mt-1 text-sm"/>
     <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="isAnonymous" defaultChecked/> Post as anonymous</label>
     <p className="text-sm text-ash">If unchecked, readers see your masked name.</p>

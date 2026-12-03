@@ -5,6 +5,7 @@ import Link from 'next/link';
 import Logo from './Logo';
 import LoadingSkeleton from './LoadingSkeleton';
 import CancellationDialog from './CancellationDialog';
+import StarRating from './StarRating';
 import ProfileEditor from './ProfileEditor';
 import ActionDialog from './ActionDialog';
 import {Stars} from './Reviews';
@@ -139,11 +140,8 @@ export default function CustomerReservations() {
          action({id:editing.id,action:editing.action,...fields})
         }}>
          {editing.action==='review'?<>
-          <label className="field-label" htmlFor={'rating-'+booking.id}>Rating</label>
-          <select id={'rating-'+booking.id} name="rating" className="fld mt-1 sm:max-w-48" defaultValue={booking.review?.rating??''} required>
-           <option value="" disabled>Choose a rating</option>
-           {[5,4,3,2,1].map(rating=><option key={rating} value={rating}>{rating} {rating===1?'star':'stars'}</option>)}
-          </select>
+          <StarRating name="rating" value={editing.rating??booking.review?.rating??0} required
+           onChange={rating=>setEditing(current=>({...current,rating}))}/>
           <label className="field-label mt-3" htmlFor={'review-'+booking.id}>Your review</label>
           <textarea id={'review-'+booking.id} name="text" className="fld mt-1" rows={4} minLength={10} maxLength={600} defaultValue={booking.review?.text??''} required/>
           <label className="inline-flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="isAnonymous" defaultChecked={booking.review?.isAnonymous??true}/> Post as anonymous</label>
